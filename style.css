@@ -55,7 +55,8 @@ h1 { margin-bottom: 0; font: 600 19px Georgia, serif; letter-spacing: .02em; }
 .avatar-jardim + .disciple-details .task-status span { color: #a8cb96; }
 .task-actions { display: flex; gap: 7px; }
 .task-button { min-height: 36px; padding: 0 12px; color: #c4cec2; border: 1px solid #36463c; border-radius: 8px; background: #202e27; font: 500 11px 'Segoe UI', Arial, sans-serif; cursor: pointer; transition: background .18s, border-color .18s, color .18s; }
-.task-button:hover, .task-button[aria-pressed="true"] { color: #e8d5a8; border-color: #86764f; background: #393a2e; }
+.task-button:hover:not(:disabled), .task-button[aria-pressed="true"] { color: #e8d5a8; border-color: #86764f; background: #393a2e; }
+.task-button:disabled { opacity: .42; cursor: not-allowed; }
 .task-button:focus-visible { outline: 2px solid #d9bc7c; outline-offset: 2px; }
 .management-section { display: grid; grid-template-columns: .9fr 1.1fr; gap: 12px; margin-top: 25px; }
 .management-card, .realm-card { border: 1px solid var(--line); border-radius: 13px; background: rgba(25, 37, 32, .88); }
@@ -100,6 +101,31 @@ footer { padding: 19px 0 0; color: #66756b; text-align: center; font: italic 11p
 .reset-button { min-height: 34px; padding: 0 12px; color: #aeb9ae; border: 1px solid rgba(211, 226, 207, .12); border-radius: 8px; background: transparent; font: 500 10px 'Segoe UI', Arial, sans-serif; cursor: pointer; }
 .reset-button:hover { color: #e5b9a9; border-color: rgba(211, 145, 120, .35); background: rgba(91, 48, 39, .18); }
 .reset-button:focus-visible { outline: 2px solid #d9bc7c; outline-offset: 2px; }
+.alchemy-card { margin-top: 13px; padding: 18px; border: 1px solid rgba(210, 183, 126, .18); border-radius: 13px; background: linear-gradient(135deg, rgba(42, 49, 39, .96), rgba(25, 37, 32, .94)); }
+.alchemy-heading { display: flex; align-items: center; justify-content: space-between; }
+.alchemy-heading h2 { margin: 0; font: 600 20px Georgia, serif; }
+.alchemy-status { margin: 13px 0; color: #bec8ba; font-size: 12px; line-height: 1.55; }
+.recipe-picker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; min-width: 0; margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: rgba(10, 18, 14, .2); }
+.recipe-picker legend, .vigor-target label { grid-column: 1 / -1; padding: 0 3px; color: #bdc8ba; font-size: 11px; }
+.recipe-option { display: flex; align-items: flex-start; gap: 9px; min-height: 68px; padding: 11px; border: 1px solid #35443a; border-radius: 9px; background: rgba(25, 37, 32, .88); cursor: pointer; transition: border-color .18s, background .18s; }
+.recipe-option:hover, .recipe-option.selected { border-color: #8a7951; background: rgba(62, 59, 43, .58); }
+.recipe-option:focus-within { outline: 2px solid #d9bc7c; outline-offset: 2px; }
+.recipe-option input { flex: 0 0 auto; width: 16px; height: 16px; margin: 2px 0 0; accent-color: #d9bc7c; }
+.recipe-option strong, .recipe-option small { display: block; }
+.recipe-option strong { margin-bottom: 4px; color: #e7e9df; font: 600 13px Georgia, serif; }
+.recipe-option small { color: #aab6a9; font-size: 10px; line-height: 1.45; }
+.recipe-picker .action-hint { grid-column: 1 / -1; margin: 0; }
+.vigor-target label { color: #bdc8ba; font-size: 11px; }
+.vigor-target select { min-height: 38px; padding: 0 10px; color: var(--ink); border: 1px solid #3c4a3d; border-radius: 8px; background: #1b2821; font: 500 12px 'Segoe UI', Arial, sans-serif; }
+.pill-inventory { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 11px; }
+.pill-card { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; padding: 13px; border: 1px solid var(--line); border-radius: 10px; background: rgba(25, 37, 32, .9); }
+.pill-card h3 { margin: 0 0 5px; font: 600 14px Georgia, serif; }
+.pill-card .action-hint { margin: 0 0 7px; line-height: 1.45; }
+.pill-count { margin: 0; color: #cad4c8; font-size: 11px; }
+.pill-card .action-button { flex: 0 0 auto; }
+.vigor-target { display: grid; grid-template-columns: minmax(0, 1fr) minmax(130px, 220px); align-items: center; gap: 12px; margin-top: 12px; }
+.vigor-status { margin: 10px 0 0; color: #aebda7; font-size: 11px; line-height: 1.5; }
+.alchemy-card select:focus-visible { outline: 2px solid #d9bc7c; outline-offset: 2px; }
 
 @media (max-width: 620px) {
   .game-shell { width: min(100% - 28px, 500px); padding-top: 20px; }
@@ -116,12 +142,22 @@ footer { padding: 19px 0 0; color: #66756b; text-align: center; font: italic 11p
   .disciple-card { grid-template-columns: 40px minmax(0, 1fr); gap: 9px 11px; padding: 12px; }
   .disciple-avatar { width: 38px; height: 38px; }
   .task-actions { grid-column: 1 / -1; }
-  .task-button { flex: 1; min-height: 40px; padding: 0 7px; }
+  .task-button { flex: 1; min-height: 40px; padding: 0 5px; font-size: 10px; line-height: 1.3; white-space: normal; }
   .management-section { grid-template-columns: 1fr; margin-top: 22px; }
   .realm-card { grid-template-columns: 42px minmax(0, 1fr); gap: 12px; padding: 15px; }
   .realm-emblem { width: 40px; height: 40px; font-size: 22px; }
   .breakthrough-area { grid-column: 1 / -1; min-width: 0; padding-top: 13px; border-top: 1px solid var(--line); text-align: left; }
   .breakthrough-area .action-button { width: auto; }
+  .alchemy-card { padding: 14px; }
+  .pill-inventory { grid-template-columns: 1fr; }
+  .recipe-picker { grid-template-columns: 1fr; }
+  .recipe-picker legend, .recipe-picker .action-hint { grid-column: 1; }
+}
+
+@media (max-width: 370px) {
+  .pill-card { align-items: flex-start; flex-direction: column; }
+  .pill-card .action-button { width: 100%; }
+  .vigor-target { grid-template-columns: 1fr; gap: 7px; }
 }
 
 @media (max-width: 370px) {

@@ -68,6 +68,35 @@
       </article>
     </section>
 
+    <section class="alchemy-card" aria-labelledby="alchemy-title">
+      <div class="alchemy-heading"><div><p class="eyebrow">NOVA OFICINA</p><h2 id="alchemy-title">Forno de alquimia</h2></div><span class="management-icon" aria-hidden="true">♨</span></div>
+      <p id="alchemy-status" class="alchemy-status"></p>
+      <fieldset class="recipe-picker">
+        <legend>Escolha o que o forno vai produzir</legend>
+        <label class="recipe-option" for="recipe-qi">
+          <input id="recipe-qi" name="alchemy-recipe" type="radio" value="qi">
+          <span><strong>Pílula de Qi</strong><small id="recipe-qi-effect"></small></span>
+        </label>
+        <label class="recipe-option" for="recipe-vigor">
+          <input id="recipe-vigor" name="alchemy-recipe" type="radio" value="vigor">
+          <span><strong>Pílula de Vigor</strong><small id="recipe-vigor-effect"></small></span>
+        </label>
+        <p id="alchemy-recipe-info" class="action-hint"></p>
+      </fieldset>
+      <div class="pill-inventory">
+        <article class="pill-card">
+          <div><h3>Pílula de Qi</h3><p id="qi-pill-info" class="action-hint"></p><p class="pill-count">Estoque: <span id="qi-pill-count">0</span></p></div>
+          <button id="use-qi-pill" class="action-button" type="button"></button>
+        </article>
+        <article class="pill-card">
+          <div><h3>Pílula de Vigor</h3><p id="vigor-pill-info" class="action-hint"></p><p class="pill-count">Estoque: <span id="vigor-pill-count">0</span></p></div>
+          <button id="use-vigor-pill" class="action-button" type="button">Usar</button>
+        </article>
+      </div>
+      <div class="vigor-target"><label for="vigor-target">Discípulo que receberá Vigor</label><select id="vigor-target"></select></div>
+      <p id="vigor-status" class="vigor-status"></p>
+    </section>
+
     <section class="realm-card" aria-labelledby="realm-title">
       <div class="realm-emblem" aria-hidden="true">☯</div>
       <div class="realm-info"><p class="eyebrow">CAMINHO DO LÍDER</p><h2 id="realm-title"></h2><p id="realm-description" class="realm-description"></p></div>

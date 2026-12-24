@@ -6,7 +6,10 @@ const Game = (() => {
       discipulos: CONFIG.discipulosIniciais.map((discipulo) => ({ ...discipulo, segundosTrabalhados: 0 })),
       nivelMina: 0,
       nivelJardim: 0,
-      rompimentos: 0
+      rompimentos: 0,
+      receitaForno: CONFIG.receitaInicialForno,
+      pilulas: { qi: 0, vigor: 0 },
+      vigorAtivo: null
     };
   }
 
@@ -54,36 +57,75 @@ const Game = (() => {
   }
 
   function pacoteValido(pacote) {
-    if (!pacote || pacote.versao !== CONFIG.versaoSalvamento || !numeroValido(pacote.salvoEm)) return false;
+    if (!pacote || !CONFIG.versoesSalvamentoAceitas.includes(pacote.versao) || !numeroValido(pacote.salvoEm)) return false;
     const salvo = pacote.estado;
     if (!salvo || !salvo.recursos || !Array.isArray(salvo.discipulos)) return false;
     if (!numeroValido(salvo.recursos.pedras) || !numeroValido(salvo.recursos.ervas) || !numeroValido(salvo.recursos.qi)) return false;
-    if (!Number.isSafeInteger(salvo.nivelMina) || !Number.isSafeInteger(salvo.nivelJardim)) return false;
+    if (!Number.isSafeInteger(salvo.nivelMina) || salvo.nivelMina < 0 || !Number.isSafeInteger(salvo.nivelJardim) || salvo.nivelJardim < 0) return false;
     if (!Number.isFinite(CONFIG.custoMelhoriaInicial * CONFIG.multiplicadorCustoMelhoria ** salvo.nivelMina) || !Number.isFinite(CONFIG.custoMelhoriaInicial * CONFIG.multiplicadorCustoMelhoria ** salvo.nivelJardim)) return false;
     if (!Number.isInteger(salvo.rompimentos) || salvo.rompimentos < 0 || salvo.rompimentos >= CONFIG.reinos.length) return false;
     if (salvo.discipulos.length < CONFIG.discipulosIniciais.length || salvo.discipulos.length > CONFIG.vagas + salvo.rompimentos) return false;
-    return salvo.discipulos.every((discipulo) =>
-      discipulo && typeof discipulo.id === "string" && typeof discipulo.nome === "string" &&
-      (discipulo.tarefa === "mina" || discipulo.tarefa === "jardim") &&
-      numeroValido(discipulo.segundosTrabalhados) && discipulo.segundosTrabalhados < CONFIG.segundosPorProducao
-    );
+    const tarefasValidas = pacote.versao === 1 ? ["mina", "jardim"] : ["mina", "jardim", "forno"];
+    const discipulosValidos = salvo.discipulos.every((discipulo) => {
+      if (!discipulo || typeof discipulo.id !== "string" || typeof discipulo.nome !== "string") return false;
+      if (!tarefasValidas.includes(discipulo.tarefa) || !numeroValido(discipulo.segundosTrabalhados)) return false;
+      const limite = discipulo.tarefa === "forno" ? CONFIG.segundosPorPilula : CONFIG.segundosPorProducao;
+      return discipulo.segundosTrabalhados <= limite;
+    });
+    if (!discipulosValidos || salvo.discipulos.filter((discipulo) => discipulo.tarefa === "forno").length > 1) return false;
+    if (pacote.versao === 1) return true;
+    if (salvo.receitaForno !== "qi" && salvo.receitaForno !== "vigor") return false;
+    if (!salvo.pilulas || !numeroValido(salvo.pilulas.qi) || !numeroValido(salvo.pilulas.vigor)) return false;
+    if (!("vigorAtivo" in salvo)) return false;
+    if (salvo.vigorAtivo !== null) {
+      if (!salvo.vigorAtivo || typeof salvo.vigorAtivo.discipuloId !== "string") return false;
+      const alvo = salvo.discipulos.find((discipulo) => discipulo.id === salvo.vigorAtivo.discipuloId);
+      if (!alvo || !numeroValido(salvo.vigorAtivo.segundosRestantes) || salvo.vigorAtivo.segundosRestantes <= 0 || salvo.vigorAtivo.segundosRestantes > CONFIG.duracaoPilulaVigorSegundos) return false;
+    }
+    return true;
   }
 
   function aplicarTempo(segundos) {
-    const ciclosDeQi = Math.floor(segundos / CONFIG.segundosPorQi);
-    const segundosDeTrabalho = ciclosDeQi * CONFIG.segundosPorQi;
-    estado.recursos.qi += ciclosDeQi * CONFIG.qiPorCiclo;
+    const totalCiclosQi = Math.floor(segundos / CONFIG.segundosPorQi);
+    for (let cicloAtual = 0; cicloAtual < totalCiclosQi; cicloAtual += 1) avancarCiclo();
+  }
+
+  function avancarCiclo() {
+    estado.recursos.qi += CONFIG.qiPorCiclo;
 
     estado.discipulos.forEach((discipulo) => {
-      const tempoTotal = discipulo.segundosTrabalhados + segundosDeTrabalho;
-      const ciclos = Math.floor(tempoTotal / CONFIG.segundosPorProducao);
-      discipulo.segundosTrabalhados = tempoTotal % CONFIG.segundosPorProducao;
+      const temVigor = estado.vigorAtivo && estado.vigorAtivo.discipuloId === discipulo.id;
+      const bonusVigor = temVigor ? CONFIG.bonusProducaoPilulaVigor : 0;
 
-      const nivel = discipulo.tarefa === "mina" ? estado.nivelMina : estado.nivelJardim;
-      const multiplicador = CONFIG.producaoPorCiclo * (1 + CONFIG.aumentoProducaoPorNivel * nivel);
-      const recurso = discipulo.tarefa === "mina" ? "pedras" : "ervas";
-      estado.recursos[recurso] += ciclos * multiplicador;
+      if (discipulo.tarefa === "forno") {
+        const velocidade = CONFIG.segundosPorQi * (1 + bonusVigor);
+        discipulo.segundosTrabalhados += velocidade;
+        while (discipulo.segundosTrabalhados >= CONFIG.segundosPorPilula) {
+          if (estado.recursos.ervas < CONFIG.ervasPorPilula) {
+            discipulo.segundosTrabalhados = CONFIG.segundosPorPilula;
+            break;
+          }
+          estado.recursos.ervas -= CONFIG.ervasPorPilula;
+          estado.pilulas[estado.receitaForno] += CONFIG.pilulasPorCiclo;
+          discipulo.segundosTrabalhados -= CONFIG.segundosPorPilula;
+        }
+        return;
+      }
+
+      discipulo.segundosTrabalhados += CONFIG.segundosPorQi;
+      if (discipulo.segundosTrabalhados >= CONFIG.segundosPorProducao) {
+        const nivel = discipulo.tarefa === "mina" ? estado.nivelMina : estado.nivelJardim;
+        const multiplicador = CONFIG.producaoPorCiclo * (1 + CONFIG.aumentoProducaoPorNivel * nivel) * (1 + bonusVigor);
+        const recurso = discipulo.tarefa === "mina" ? "pedras" : "ervas";
+        estado.recursos[recurso] += multiplicador;
+        discipulo.segundosTrabalhados -= CONFIG.segundosPorProducao;
+      }
     });
+
+    if (estado.vigorAtivo) {
+      estado.vigorAtivo.segundosRestantes -= CONFIG.segundosPorQi;
+      if (estado.vigorAtivo.segundosRestantes <= 0) estado.vigorAtivo = null;
+    }
   }
 
   function iniciar() {
@@ -106,7 +148,10 @@ const Game = (() => {
       discipulos: pacote.estado.discipulos.map((discipulo) => ({ ...discipulo })),
       nivelMina: pacote.estado.nivelMina,
       nivelJardim: pacote.estado.nivelJardim,
-      rompimentos: pacote.estado.rompimentos
+      rompimentos: pacote.estado.rompimentos,
+      receitaForno: pacote.versao === 1 ? CONFIG.receitaInicialForno : pacote.estado.receitaForno,
+      pilulas: pacote.versao === 1 ? { qi: 0, vigor: 0 } : { ...pacote.estado.pilulas },
+      vigorAtivo: pacote.versao === 1 ? null : pacote.estado.vigorAtivo
     };
 
     ultimoSalvamento = pacote.salvoEm;
@@ -117,11 +162,14 @@ const Game = (() => {
     const segundosFora = Math.max(0, Math.floor((Date.now() - ultimoSalvamento) / 1000));
     const segundosCalculados = Math.min(segundosFora, CONFIG.limiteProducaoOfflineSegundos);
     const antes = { ...estado.recursos };
+    const pilulasAntes = { ...estado.pilulas };
     aplicarTempo(segundosCalculados);
     const ganhos = {
       pedras: estado.recursos.pedras - antes.pedras,
       ervas: estado.recursos.ervas - antes.ervas,
-      qi: estado.recursos.qi - antes.qi
+      qi: estado.recursos.qi - antes.qi,
+      pilulasQi: estado.pilulas.qi - pilulasAntes.qi,
+      pilulasVigor: estado.pilulas.vigor - pilulasAntes.vigor
     };
 
     // Atualiza o horário logo após calcular para não contar este período de novo.
@@ -136,13 +184,43 @@ const Game = (() => {
   }
 
   function definirTarefa(id, tarefa) {
-    if (tarefa !== "mina" && tarefa !== "jardim") return;
+    if (tarefa !== "mina" && tarefa !== "jardim" && tarefa !== "forno") return;
+    if (tarefa === "forno" && estado.discipulos.some((item) => item.tarefa === "forno" && item.id !== id)) return;
     const discipulo = estado.discipulos.find((item) => item.id === id);
     if (discipulo) {
       discipulo.tarefa = tarefa;
       discipulo.segundosTrabalhados = 0;
       salvar();
     }
+  }
+
+  function definirReceitaForno(receita) {
+    if (receita !== "qi" && receita !== "vigor") return;
+    estado.receitaForno = receita;
+    estado.discipulos.filter((item) => item.tarefa === "forno").forEach((item) => {
+      item.segundosTrabalhados = 0;
+    });
+    salvar();
+  }
+
+  function usarPilula(tipo, discipuloId) {
+    if (tipo !== "qi" && tipo !== "vigor") return false;
+    if (estado.pilulas[tipo] < CONFIG.pilulasPorCiclo) return false;
+
+    if (tipo === "qi") {
+      estado.pilulas.qi -= CONFIG.pilulasPorCiclo;
+      estado.recursos.qi += CONFIG.qiPorPilula;
+    } else {
+      const alvo = estado.discipulos.find((item) => item.id === discipuloId);
+      if (!alvo) return false;
+      estado.pilulas.vigor -= CONFIG.pilulasPorCiclo;
+      estado.vigorAtivo = {
+        discipuloId: alvo.id,
+        segundosRestantes: CONFIG.duracaoPilulaVigorSegundos
+      };
+    }
+    salvar();
+    return true;
   }
 
   function recrutar() {
@@ -203,6 +281,11 @@ const Game = (() => {
       vagas: CONFIG.vagas + estado.rompimentos,
       nivelMina: estado.nivelMina,
       nivelJardim: estado.nivelJardim,
+      receitaForno: estado.receitaForno,
+      pilulas: { ...estado.pilulas },
+      vigorAtivo: estado.vigorAtivo ? { ...estado.vigorAtivo } : null,
+      fornoOcupado: estado.discipulos.some((item) => item.tarefa === "forno"),
+      fornoAguardandoErvas: estado.discipulos.some((item) => item.tarefa === "forno" && item.segundosTrabalhados >= CONFIG.segundosPorPilula && estado.recursos.ervas < CONFIG.ervasPorPilula),
       reino: CONFIG.reinos[estado.rompimentos],
       proximoReino: CONFIG.reinos[estado.rompimentos + 1] || null,
       custos: {
@@ -216,5 +299,5 @@ const Game = (() => {
     };
   }
 
-  return { iniciar, retornar, salvar, reiniciar, definirTarefa, recrutar, melhorar, romperReino, avancarTempo, obterEstado };
+  return { iniciar, retornar, salvar, reiniciar, definirTarefa, definirReceitaForno, usarPilula, recrutar, melhorar, romperReino, avancarTempo, obterEstado };
 })();

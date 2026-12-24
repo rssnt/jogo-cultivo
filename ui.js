@@ -13,11 +13,17 @@
     taxaMeditacao: pegar("meditation-rate"),
     mensagemOffline: pegar("offline-message"),
     dialogoOffline: pegar("offline-dialog"), continuar: pegar("continue-button"),
-    resetar: pegar("reset-button")
+    resetar: pegar("reset-button"),
+    statusForno: pegar("alchemy-status"), receitaQi: pegar("recipe-qi"), receitaVigor: pegar("recipe-vigor"), detalhesReceita: pegar("alchemy-recipe-info"),
+    efeitoReceitaQi: pegar("recipe-qi-effect"), efeitoReceitaVigor: pegar("recipe-vigor-effect"),
+    qtdPilulasQi: pegar("qi-pill-count"), qtdPilulasVigor: pegar("vigor-pill-count"),
+    infoPilulaQi: pegar("qi-pill-info"), infoPilulaVigor: pegar("vigor-pill-info"),
+    usarPilulaQi: pegar("use-qi-pill"), usarPilulaVigor: pegar("use-vigor-pill"),
+    alvoVigor: pegar("vigor-target"), statusVigor: pegar("vigor-status")
   };
 
-  const nomesTarefas = { mina: "Na Mina", jardim: "No Jardim" };
-  const iconesTarefas = { mina: "◈", jardim: "❋" };
+  const nomesTarefas = { mina: "Na Mina", jardim: "No Jardim", forno: "No Forno" };
+  const iconesTarefas = { mina: "◈", jardim: "❋", forno: "♨" };
   const inteiro = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
   const porcentagem = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 0 });
 
@@ -33,12 +39,14 @@
   }
 
   function mostrarRetorno(retorno) {
-    if (!retorno || retorno.segundosFora <= 0) return;
+    if (!retorno || retorno.segundosFora < CONFIG.limiteAvisoRetornoSegundos) return;
     const ganhos = retorno.ganhos;
     const limiteAplicado = retorno.segundosCalculados < retorno.segundosFora
       ? ` (produção limitada a ${formatarDuracao(CONFIG.limiteProducaoOfflineSegundos)})`
       : "";
-    elementos.mensagemOffline.textContent = `Você ficou fora por ${formatarDuracao(retorno.segundosFora)}${limiteAplicado}. Ganhou ${inteiro.format(ganhos.pedras)} pedras, ${inteiro.format(ganhos.ervas)} ervas e ${inteiro.format(ganhos.qi)} qi.`;
+    let resumo = `Você ficou fora por ${formatarDuracao(retorno.segundosFora)}${limiteAplicado}. Ganhou ${inteiro.format(ganhos.pedras)} pedras, ${inteiro.format(ganhos.ervas)} ervas e ${inteiro.format(ganhos.qi)} qi.`;
+    if (ganhos.pilulasQi || ganhos.pilulasVigor) resumo += ` Também produziu ${inteiro.format(ganhos.pilulasQi)} pílulas de Qi e ${inteiro.format(ganhos.pilulasVigor)} de Vigor.`;
+    elementos.mensagemOffline.textContent = resumo;
     if (!elementos.dialogoOffline.open) elementos.dialogoOffline.showModal();
   }
 
@@ -64,12 +72,13 @@
 
       const acoes = document.createElement("div");
       acoes.className = "task-actions";
-      ["mina", "jardim"].forEach((destino) => {
+      ["mina", "jardim", "forno"].forEach((destino) => {
         const botao = document.createElement("button");
         botao.type = "button";
         botao.className = "task-button";
-        botao.textContent = destino === "mina" ? "Mandar à Mina" : "Mandar ao Jardim";
+        botao.textContent = destino === "mina" ? "Mandar à Mina" : destino === "jardim" ? "Mandar ao Jardim" : "Mandar ao Forno";
         botao.setAttribute("aria-pressed", String(discipulo.tarefa === destino));
+        botao.disabled = destino === "forno" && discipulos.some((item) => item.tarefa === "forno" && item.id !== discipulo.id);
         botao.addEventListener("click", () => {
           Game.definirTarefa(discipulo.id, destino);
           atualizar();
@@ -90,6 +99,7 @@
     elementos.quantidade.textContent = estado.discipulos.length;
     elementos.vagas.textContent = estado.vagas;
     desenharDiscipulos(estado.discipulos);
+    atualizarAlquimia(estado);
 
     elementos.custoRecrutar.textContent = `· ${inteiro.format(estado.custos.recrutamento)} pedras`;
     const vagasCheias = estado.discipulos.length >= estado.vagas;
@@ -119,10 +129,63 @@
     }
   }
 
+  function atualizarAlquimia(estado) {
+    elementos.receitaQi.checked = estado.receitaForno === "qi";
+    elementos.receitaVigor.checked = estado.receitaForno === "vigor";
+    elementos.receitaQi.closest(".recipe-option").classList.toggle("selected", elementos.receitaQi.checked);
+    elementos.receitaVigor.closest(".recipe-option").classList.toggle("selected", elementos.receitaVigor.checked);
+    elementos.detalhesReceita.textContent = `Custa ${inteiro.format(CONFIG.ervasPorPilula)} ervas por pílula · ${formatarDuracao(CONFIG.segundosPorPilula)} por ciclo.`;
+    elementos.efeitoReceitaQi.textContent = `Concede +${inteiro.format(CONFIG.qiPorPilula)} qi ao líder.`;
+    elementos.efeitoReceitaVigor.textContent = `Dá +${porcentagem.format(CONFIG.bonusProducaoPilulaVigor)} por ${formatarDuracao(CONFIG.duracaoPilulaVigorSegundos)} a um discípulo.`;
+    if (!estado.fornoOcupado) {
+      elementos.statusForno.textContent = "Envie um discípulo ao forno para começar a produção.";
+    } else if (estado.fornoAguardandoErvas) {
+      elementos.statusForno.textContent = "Sem ervas suficientes: o forno está pausado até poder concluir a próxima pílula.";
+    } else {
+      const nomePilula = estado.receitaForno === "qi" ? "Pílula de Qi" : "Pílula de Vigor";
+      elementos.statusForno.textContent = `Produzindo ${nomePilula}. O forno consome ervas a cada ciclo.`;
+    }
+
+    const alvoAnterior = elementos.alvoVigor.value;
+    const mesmosAlvos = elementos.alvoVigor.options.length === estado.discipulos.length &&
+      estado.discipulos.every((discipulo, indice) => elementos.alvoVigor.options[indice]?.value === discipulo.id);
+    if (!mesmosAlvos) {
+      elementos.alvoVigor.replaceChildren();
+      estado.discipulos.forEach((discipulo) => {
+        const opcao = document.createElement("option");
+        opcao.value = discipulo.id;
+        opcao.textContent = discipulo.nome;
+        elementos.alvoVigor.append(opcao);
+      });
+      elementos.alvoVigor.value = estado.discipulos.some((discipulo) => discipulo.id === alvoAnterior) ? alvoAnterior : estado.discipulos[0].id;
+    }
+
+    elementos.qtdPilulasQi.textContent = inteiro.format(estado.pilulas.qi);
+    elementos.qtdPilulasVigor.textContent = inteiro.format(estado.pilulas.vigor);
+    elementos.infoPilulaQi.textContent = `Ao usar: +${inteiro.format(CONFIG.qiPorPilula)} qi.`;
+    elementos.infoPilulaVigor.textContent = `Ao usar: +${porcentagem.format(CONFIG.bonusProducaoPilulaVigor)} de produção por ${formatarDuracao(CONFIG.duracaoPilulaVigorSegundos)}.`;
+    elementos.usarPilulaQi.textContent = `Usar · +${inteiro.format(CONFIG.qiPorPilula)} qi`;
+    elementos.usarPilulaQi.disabled = estado.pilulas.qi < CONFIG.pilulasPorCiclo;
+    elementos.usarPilulaVigor.textContent = `Usar · ${formatarDuracao(CONFIG.duracaoPilulaVigorSegundos)}`;
+    elementos.usarPilulaVigor.disabled = estado.pilulas.vigor < CONFIG.pilulasPorCiclo;
+
+    if (estado.vigorAtivo) {
+      const alvo = estado.discipulos.find((discipulo) => discipulo.id === estado.vigorAtivo.discipuloId);
+      elementos.statusVigor.textContent = `Vigor ativo em ${alvo.nome} · ${formatarDuracao(estado.vigorAtivo.segundosRestantes)} restantes.`;
+    } else {
+      elementos.statusVigor.textContent = "Nenhum efeito de Vigor ativo.";
+    }
+  }
+
   elementos.recrutar.addEventListener("click", () => { Game.recrutar(); atualizar(); });
   elementos.melhorarMina.addEventListener("click", () => { Game.melhorar("mina"); atualizar(); });
   elementos.melhorarJardim.addEventListener("click", () => { Game.melhorar("jardim"); atualizar(); });
   elementos.romper.addEventListener("click", () => { Game.romperReino(); atualizar(); });
+  [elementos.receitaQi, elementos.receitaVigor].forEach((opcao) => {
+    opcao.addEventListener("change", () => { Game.definirReceitaForno(opcao.value); atualizar(); });
+  });
+  elementos.usarPilulaQi.addEventListener("click", () => { Game.usarPilula("qi"); atualizar(); });
+  elementos.usarPilulaVigor.addEventListener("click", () => { Game.usarPilula("vigor", elementos.alvoVigor.value); atualizar(); });
   elementos.continuar.addEventListener("click", () => elementos.dialogoOffline.close());
   elementos.dialogoOffline.addEventListener("cancel", (evento) => evento.preventDefault());
 
