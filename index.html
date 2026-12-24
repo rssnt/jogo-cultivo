@@ -18,15 +18,6 @@
       <span class="chapter-tag">Pátio interno</span>
     </header>
 
-    <section class="welcome" aria-labelledby="welcome-title">
-      <div>
-        <p class="eyebrow">UM NOVO DIA COMEÇA</p>
-        <h2 id="welcome-title">Cultive com serenidade.</h2>
-        <p class="welcome-copy">Seus discípulos trabalham enquanto o líder aprofunda sua conexão com o qi.</p>
-      </div>
-      <div class="welcome-seal" aria-hidden="true"><span>☯</span></div>
-    </section>
-
     <section class="resources" aria-label="Recursos do clã">
       <article class="resource-card stone-card">
         <span class="resource-icon" aria-hidden="true">◈</span>
@@ -45,13 +36,58 @@
       </article>
     </section>
 
-    <section class="disciples-section" aria-labelledby="disciples-title">
+    <section class="territory-section" aria-labelledby="territory-title">
       <div class="section-heading">
-        <div><p class="eyebrow">VIDA NO PÁTIO</p><h2 id="disciples-title">Seus discípulos</h2></div>
-        <span class="capacity"><span id="disciple-count">0</span> / <span id="capacity">0</span> vagas</span>
+        <div><p class="eyebrow">MAPA DA SEITA</p><h2 id="territory-title">Território da seita</h2></div>
       </div>
-      <div id="disciples" class="disciple-list"></div>
+      <div class="territory-scene" aria-label="Vista superior do território com caminhos entre as áreas">
+        <svg class="scene-paths" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <path class="path-shadow" d="M 34 49 C 32 44, 31 38, 32 32 M 66 49 C 68 44, 69 38, 68 32 M 66 54 C 68 60, 69 66, 68 72" />
+          <path class="path-stones" d="M 34 49 C 32 44, 31 38, 32 32 M 66 49 C 68 44, 69 38, 68 32 M 66 54 C 68 60, 69 66, 68 72" />
+        </svg>
+        <span class="scene-tree tree-one" aria-hidden="true"></span><span class="scene-tree tree-two" aria-hidden="true"></span>
+        <span class="scene-rock rock-one" aria-hidden="true"></span><span class="scene-rock rock-two" aria-hidden="true"></span>
+
+        <article class="scene-site site-mine" aria-label="Mina">
+          <div class="landmark landmark-mountain" aria-hidden="true"><i></i><b></b></div>
+          <h3>Mina</h3><p id="site-rate-mina" class="site-production"></p>
+          <div id="occupants-mina" class="site-occupants"></div>
+        </article>
+        <article class="scene-site site-garden" aria-label="Jardim">
+          <div class="landmark landmark-plants" aria-hidden="true"><i></i><b></b><em></em></div>
+          <h3>Jardim</h3><p id="site-rate-jardim" class="site-production"></p>
+          <div id="occupants-jardim" class="site-occupants"></div>
+        </article>
+        <article class="scene-site site-hall" aria-label="Salão do líder">
+          <div class="landmark landmark-house" aria-hidden="true"><i></i><b></b></div>
+          <h3>Salão do líder</h3><p id="site-rate-lider" class="site-production"></p>
+          <div id="occupants-lider" class="site-occupants"></div>
+        </article>
+        <article class="scene-site site-forno" aria-label="Forno">
+          <div class="landmark landmark-cauldron" aria-hidden="true"><i></i><b></b><em></em></div>
+          <h3>Forno</h3><p id="site-rate-forno" class="site-production"></p>
+          <div id="occupants-forno" class="site-occupants"></div>
+        </article>
+      </div>
     </section>
+
+    <dialog id="character-dialog" class="character-dialog" aria-labelledby="character-dialog-name">
+      <div class="character-panel">
+        <button id="character-close" class="character-close" type="button" aria-label="Fechar detalhes">×</button>
+        <p class="eyebrow">DISCÍPULO DA SEITA</p>
+        <h2 id="character-dialog-name"></h2>
+        <p id="character-dialog-root" class="panel-root"></p>
+        <p id="character-dialog-rarity" class="panel-rarity"></p>
+        <p id="character-dialog-bonus" class="panel-bonus"></p>
+        <div id="character-task-actions" class="character-task-actions">
+          <p class="eyebrow">ENVIAR PARA</p>
+          <button class="task-button" data-task="mina" type="button">Mina</button>
+          <button class="task-button" data-task="jardim" type="button">Jardim</button>
+          <button class="task-button" data-task="forno" type="button">Forno</button>
+        </div>
+        <p id="character-task-status" class="panel-task-status"></p>
+      </div>
+    </dialog>
 
     <section class="management-section" aria-label="Gestão do clã">
       <article class="management-card recruitment-card">
@@ -67,6 +103,17 @@
         <div class="upgrade-row"><div><h3>Jardim <span id="garden-level" class="level-tag"></span></h3><p id="garden-bonus" class="action-hint"></p></div><button id="garden-upgrade" class="upgrade-button" type="button"></button></div>
       </article>
     </section>
+
+    <dialog id="recruit-dialog" class="recruit-dialog" aria-labelledby="recruit-dialog-title">
+      <div class="recruit-panel">
+        <p class="eyebrow">NOVAS PROMESSAS</p>
+        <h2 id="recruit-dialog-title">Escolha um candidato</h2>
+        <p class="recruit-intro">O custo atual é <strong id="recruit-dialog-cost"></strong>. Você só paga ao escolher.</p>
+        <div id="candidate-list" class="candidate-list"></div>
+        <p id="recruit-dialog-status" class="action-hint" role="status"></p>
+        <button id="recruit-cancel" class="reset-button" type="button">Voltar sem recrutar</button>
+      </div>
+    </dialog>
 
     <section class="alchemy-card" aria-labelledby="alchemy-title">
       <div class="alchemy-heading"><div><p class="eyebrow">NOVA OFICINA</p><h2 id="alchemy-title">Forno de alquimia</h2></div><span class="management-icon" aria-hidden="true">♨</span></div>

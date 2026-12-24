@@ -1,15 +1,57 @@
 // Estado, regras e salvamento. Este arquivo não acessa elementos da página.
 const Game = (() => {
+  function sortearRaiz() {
+    const indice = Math.floor(Math.random() * CONFIG.raizesDiscipulo.length);
+    return CONFIG.raizesDiscipulo[indice];
+  }
+
+  function sortearRaridade() {
+    const pesoTotal = CONFIG.raridadesDiscipulo.reduce((total, raridade) => total + raridade.peso, 0);
+    const sorteio = Math.random() * pesoTotal;
+    let pesoAcumulado = 0;
+    return CONFIG.raridadesDiscipulo.find((raridade) => {
+      pesoAcumulado += raridade.peso;
+      return sorteio < pesoAcumulado;
+    }) || CONFIG.raridadesDiscipulo[CONFIG.raridadesDiscipulo.length - 1];
+  }
+
+  function sortearCandidatos(discipulos) {
+    const nomesUsados = discipulos.map((discipulo) => discipulo.nome);
+    const nomesDisponiveis = CONFIG.nomesCandidatos.filter((nome) => !nomesUsados.includes(nome));
+    const candidatos = [];
+
+    for (let indice = 0; indice < CONFIG.candidatosPorRecrutamento; indice += 1) {
+      const indiceNome = nomesDisponiveis.length ? Math.floor(Math.random() * nomesDisponiveis.length) : -1;
+      const nome = indiceNome >= 0
+        ? nomesDisponiveis.splice(indiceNome, 1)[0]
+        : `${CONFIG.nomeDiscipuloRecrutado} ${discipulos.length + indice + 1}`;
+      candidatos.push({
+        id: `candidato-${Date.now()}-${indice}`,
+        nome,
+        raiz: sortearRaiz().id,
+        raridade: sortearRaridade().id
+      });
+    }
+    return candidatos;
+  }
+
   function estadoNovo() {
+    const discipulos = CONFIG.discipulosIniciais.map((discipulo) => ({
+      ...discipulo,
+      segundosTrabalhados: 0,
+      raiz: sortearRaiz().id,
+      raridade: "comum"
+    }));
     return {
       recursos: { ...CONFIG.recursosIniciais },
-      discipulos: CONFIG.discipulosIniciais.map((discipulo) => ({ ...discipulo, segundosTrabalhados: 0 })),
+      discipulos,
       nivelMina: 0,
       nivelJardim: 0,
       rompimentos: 0,
       receitaForno: CONFIG.receitaInicialForno,
       pilulas: { qi: 0, vigor: 0 },
-      vigorAtivo: null
+      vigorAtivo: null,
+      candidatosRecrutamento: sortearCandidatos(discipulos)
     };
   }
 
@@ -82,6 +124,24 @@ const Game = (() => {
       const alvo = salvo.discipulos.find((discipulo) => discipulo.id === salvo.vigorAtivo.discipuloId);
       if (!alvo || !numeroValido(salvo.vigorAtivo.segundosRestantes) || salvo.vigorAtivo.segundosRestantes <= 0 || salvo.vigorAtivo.segundosRestantes > CONFIG.duracaoPilulaVigorSegundos) return false;
     }
+    if (pacote.versao === 2) return true;
+
+    const raizValida = (id) => CONFIG.raizesDiscipulo.some((raiz) => raiz.id === id);
+    const raridadeValida = (id) => CONFIG.raridadesDiscipulo.some((raridade) => raridade.id === id);
+    if (!salvo.discipulos.every((discipulo) => raizValida(discipulo.raiz) && raridadeValida(discipulo.raridade))) return false;
+    if (new Set(salvo.discipulos.map((discipulo) => discipulo.id)).size !== salvo.discipulos.length) return false;
+    if (new Set(salvo.discipulos.map((discipulo) => discipulo.nome)).size !== salvo.discipulos.length) return false;
+    if (!Array.isArray(salvo.candidatosRecrutamento)) return false;
+    if (salvo.candidatosRecrutamento.length !== 0 && salvo.candidatosRecrutamento.length !== CONFIG.candidatosPorRecrutamento) return false;
+    if (!salvo.candidatosRecrutamento.every((candidato) =>
+      candidato && typeof candidato.id === "string" && typeof candidato.nome === "string" &&
+      raizValida(candidato.raiz) && raridadeValida(candidato.raridade)
+    )) return false;
+    if (new Set(salvo.candidatosRecrutamento.map((candidato) => candidato.id)).size !== salvo.candidatosRecrutamento.length) return false;
+    if (new Set(salvo.candidatosRecrutamento.map((candidato) => candidato.nome)).size !== salvo.candidatosRecrutamento.length) return false;
+    if (salvo.candidatosRecrutamento.some((candidato) =>
+      salvo.discipulos.some((discipulo) => candidato.id === discipulo.id || candidato.nome === discipulo.nome)
+    )) return false;
     return true;
   }
 
@@ -96,9 +156,12 @@ const Game = (() => {
     estado.discipulos.forEach((discipulo) => {
       const temVigor = estado.vigorAtivo && estado.vigorAtivo.discipuloId === discipulo.id;
       const bonusVigor = temVigor ? CONFIG.bonusProducaoPilulaVigor : 0;
+      const raiz = CONFIG.raizesDiscipulo.find((item) => item.id === discipulo.raiz);
+      const raridade = CONFIG.raridadesDiscipulo.find((item) => item.id === discipulo.raridade);
+      const bonusRaiz = raiz && raridade && raiz.local === discipulo.tarefa ? raridade.bonus : 0;
 
       if (discipulo.tarefa === "forno") {
-        const velocidade = CONFIG.segundosPorQi * (1 + bonusVigor);
+        const velocidade = CONFIG.segundosPorQi * (1 + bonusVigor) * (1 + bonusRaiz);
         discipulo.segundosTrabalhados += velocidade;
         while (discipulo.segundosTrabalhados >= CONFIG.segundosPorPilula) {
           if (estado.recursos.ervas < CONFIG.ervasPorPilula) {
@@ -115,7 +178,7 @@ const Game = (() => {
       discipulo.segundosTrabalhados += CONFIG.segundosPorQi;
       if (discipulo.segundosTrabalhados >= CONFIG.segundosPorProducao) {
         const nivel = discipulo.tarefa === "mina" ? estado.nivelMina : estado.nivelJardim;
-        const multiplicador = CONFIG.producaoPorCiclo * (1 + CONFIG.aumentoProducaoPorNivel * nivel) * (1 + bonusVigor);
+        const multiplicador = CONFIG.producaoPorCiclo * (1 + CONFIG.aumentoProducaoPorNivel * nivel) * (1 + bonusVigor) * (1 + bonusRaiz);
         const recurso = discipulo.tarefa === "mina" ? "pedras" : "ervas";
         estado.recursos[recurso] += multiplicador;
         discipulo.segundosTrabalhados -= CONFIG.segundosPorProducao;
@@ -143,15 +206,24 @@ const Game = (() => {
       return null;
     }
 
+    const discipulosCarregados = pacote.estado.discipulos.map((discipulo) => ({
+      ...discipulo,
+      raiz: pacote.versao < 3 ? sortearRaiz().id : discipulo.raiz,
+      raridade: pacote.versao < 3 ? "comum" : discipulo.raridade
+    }));
+
     estado = {
       recursos: { ...pacote.estado.recursos },
-      discipulos: pacote.estado.discipulos.map((discipulo) => ({ ...discipulo })),
+      discipulos: discipulosCarregados,
       nivelMina: pacote.estado.nivelMina,
       nivelJardim: pacote.estado.nivelJardim,
       rompimentos: pacote.estado.rompimentos,
       receitaForno: pacote.versao === 1 ? CONFIG.receitaInicialForno : pacote.estado.receitaForno,
       pilulas: pacote.versao === 1 ? { qi: 0, vigor: 0 } : { ...pacote.estado.pilulas },
-      vigorAtivo: pacote.versao === 1 ? null : pacote.estado.vigorAtivo
+      vigorAtivo: pacote.versao === 1 ? null : pacote.estado.vigorAtivo,
+      candidatosRecrutamento: pacote.versao < 3
+        ? sortearCandidatos(discipulosCarregados)
+        : pacote.estado.candidatosRecrutamento.map((candidato) => ({ ...candidato }))
     };
 
     ultimoSalvamento = pacote.salvoEm;
@@ -223,19 +295,35 @@ const Game = (() => {
     return true;
   }
 
-  function recrutar() {
+  function prepararCandidatos() {
+    if (estado.candidatosRecrutamento.length === 0) {
+      estado.candidatosRecrutamento = sortearCandidatos(estado.discipulos);
+      salvar();
+    }
+    return estado.candidatosRecrutamento.map((candidato) => ({ ...candidato }));
+  }
+
+  function recrutar(candidatoId) {
     const custo = custoRecrutamento();
     const vagas = CONFIG.vagas + estado.rompimentos;
     if (estado.discipulos.length >= vagas || estado.recursos.pedras < custo) return false;
+    const candidato = estado.candidatosRecrutamento.find((item) => item.id === candidatoId);
+    if (!candidato) return false;
 
-    const numero = estado.discipulos.length + 1;
+    const raiz = CONFIG.raizesDiscipulo.find((item) => item.id === candidato.raiz);
+    const tarefa = raiz.local === "forno" && estado.discipulos.some((item) => item.tarefa === "forno")
+      ? "mina"
+      : raiz.local;
     estado.recursos.pedras -= custo;
     estado.discipulos.push({
-      id: `discipulo-${numero}`,
-      nome: `${CONFIG.nomeDiscipuloRecrutado} ${numero}`,
-      tarefa: "mina",
-      segundosTrabalhados: 0
+      id: candidato.id,
+      nome: candidato.nome,
+      tarefa,
+      segundosTrabalhados: 0,
+      raiz: candidato.raiz,
+      raridade: candidato.raridade
     });
+    estado.candidatosRecrutamento = [];
     salvar();
     return true;
   }
@@ -278,6 +366,7 @@ const Game = (() => {
     return {
       recursos: { ...estado.recursos },
       discipulos: estado.discipulos.map((discipulo) => ({ ...discipulo })),
+      candidatosRecrutamento: estado.candidatosRecrutamento.map((candidato) => ({ ...candidato })),
       vagas: CONFIG.vagas + estado.rompimentos,
       nivelMina: estado.nivelMina,
       nivelJardim: estado.nivelJardim,
@@ -299,5 +388,5 @@ const Game = (() => {
     };
   }
 
-  return { iniciar, retornar, salvar, reiniciar, definirTarefa, definirReceitaForno, usarPilula, recrutar, melhorar, romperReino, avancarTempo, obterEstado };
+  return { iniciar, retornar, salvar, reiniciar, definirTarefa, definirReceitaForno, usarPilula, prepararCandidatos, recrutar, melhorar, romperReino, avancarTempo, obterEstado };
 })();

@@ -3,8 +3,9 @@
   const pegar = (id) => document.getElementById(id);
   const elementos = {
     pedras: pegar("stones"), ervas: pegar("herbs"), qi: pegar("qi"),
-    lista: pegar("disciples"), quantidade: pegar("disciple-count"), vagas: pegar("capacity"),
     recrutar: pegar("recruit-button"), custoRecrutar: pegar("recruit-cost"), dicaRecrutar: pegar("recruit-hint"),
+    dialogoRecrutar: pegar("recruit-dialog"), custoDialogoRecrutar: pegar("recruit-dialog-cost"),
+    listaCandidatos: pegar("candidate-list"), statusRecrutamento: pegar("recruit-dialog-status"), cancelarRecrutamento: pegar("recruit-cancel"),
     melhorarMina: pegar("mine-upgrade"), melhorarJardim: pegar("garden-upgrade"),
     nivelMina: pegar("mine-level"), nivelJardim: pegar("garden-level"),
     bonusMina: pegar("mine-bonus"), bonusJardim: pegar("garden-bonus"),
@@ -19,12 +20,33 @@
     qtdPilulasQi: pegar("qi-pill-count"), qtdPilulasVigor: pegar("vigor-pill-count"),
     infoPilulaQi: pegar("qi-pill-info"), infoPilulaVigor: pegar("vigor-pill-info"),
     usarPilulaQi: pegar("use-qi-pill"), usarPilulaVigor: pegar("use-vigor-pill"),
-    alvoVigor: pegar("vigor-target"), statusVigor: pegar("vigor-status")
+    alvoVigor: pegar("vigor-target"), statusVigor: pegar("vigor-status"),
+    dialogoPersonagem: pegar("character-dialog"), fecharPersonagem: pegar("character-close"),
+    nomePersonagem: pegar("character-dialog-name"), raizPersonagem: pegar("character-dialog-root"),
+    raridadePersonagem: pegar("character-dialog-rarity"), bonusPersonagem: pegar("character-dialog-bonus"),
+    tarefasPersonagem: pegar("character-task-actions"), statusTarefaPersonagem: pegar("character-task-status")
   };
 
-  const nomesTarefas = { mina: "Na Mina", jardim: "No Jardim", forno: "No Forno" };
-  const iconesTarefas = { mina: "◈", jardim: "❋", forno: "♨" };
+  const areasTerritorio = {
+    mina: pegar("occupants-mina"),
+    jardim: pegar("occupants-jardim"),
+    forno: pegar("occupants-forno"),
+    lider: pegar("occupants-lider")
+  };
+  const taxasTerritorio = {
+    mina: pegar("site-rate-mina"),
+    jardim: pegar("site-rate-jardim"),
+    forno: pegar("site-rate-forno"),
+    lider: pegar("site-rate-lider")
+  };
+  const personagensTerritorio = new Map();
+  let personagemSelecionado = null;
+  let segundosBolhaQi = 0;
+  let qiVisualAcumulado = 0;
+
+  const nomesTarefas = { mina: "Mina", jardim: "Jardim", forno: "Forno" };
   const inteiro = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
+  const taxaFormatada = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 3 });
   const porcentagem = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 0 });
 
   function formatarDuracao(segundos) {
@@ -36,6 +58,11 @@
     if (minutos) partes.push(`${minutos} min`);
     if (!partes.length || segundosRestantes) partes.push(`${segundosRestantes} s`);
     return partes.join(" ");
+  }
+
+  function fraseBonusRaiz(raiz, raridade, tarefa) {
+    const texto = `${raiz.nome}: +${porcentagem.format(raridade.bonus)} só ${raiz.preposicaoLocal} ${raiz.nomeLocal}`;
+    return tarefa === raiz.local ? `${texto} · bônus ativo` : `${texto} · bônus inativo`;
   }
 
   function mostrarRetorno(retorno) {
@@ -50,55 +77,249 @@
     if (!elementos.dialogoOffline.open) elementos.dialogoOffline.showModal();
   }
 
-  function desenharDiscipulos(discipulos) {
-    elementos.lista.replaceChildren();
-    discipulos.forEach((discipulo) => {
-      const cartao = document.createElement("article");
-      cartao.className = "disciple-card";
+  function criarBoneco(id, nome, raizId, ehLider = false) {
+    const boneco = document.createElement("button");
+    boneco.type = "button";
+    boneco.className = `character-token root-${raizId}`;
+    boneco.dataset.personagemId = id;
+    boneco.style.setProperty("--duracao-caminhada", `${CONFIG.duracaoCaminhadaMs}ms`);
+    boneco.setAttribute("aria-label", ehLider ? `${nome}, abrir detalhes do líder` : `${nome}, abrir detalhes do discípulo`);
 
-      const retrato = document.createElement("div");
-      retrato.className = `disciple-avatar avatar-${discipulo.tarefa}`;
-      retrato.textContent = discipulo.nome.slice(0, 1);
-      retrato.setAttribute("aria-hidden", "true");
+    const figura = document.createElement("span");
+    figura.className = "doll";
+    figura.setAttribute("aria-hidden", "true");
+    figura.innerHTML = '<span class="doll-head"></span><span class="doll-body"></span><span class="doll-legs"></span>';
 
-      const detalhes = document.createElement("div");
-      detalhes.className = "disciple-details";
-      const nome = document.createElement("h3");
-      nome.textContent = discipulo.nome;
-      const tarefa = document.createElement("p");
-      tarefa.className = "task-status";
-      tarefa.innerHTML = `<span aria-hidden="true">${iconesTarefas[discipulo.tarefa]}</span> ${nomesTarefas[discipulo.tarefa]}`;
-      detalhes.append(nome, tarefa);
+    const nomeElemento = document.createElement("span");
+    nomeElemento.className = "character-name";
+    nomeElemento.textContent = nome;
+    boneco.append(figura, nomeElemento);
+    personagensTerritorio.set(id, boneco);
+    boneco.addEventListener("click", () => abrirPainelPersonagem(id));
+    return boneco;
+  }
 
-      const acoes = document.createElement("div");
-      acoes.className = "task-actions";
-      ["mina", "jardim", "forno"].forEach((destino) => {
-        const botao = document.createElement("button");
-        botao.type = "button";
-        botao.className = "task-button";
-        botao.textContent = destino === "mina" ? "Mandar à Mina" : destino === "jardim" ? "Mandar ao Jardim" : "Mandar ao Forno";
-        botao.setAttribute("aria-pressed", String(discipulo.tarefa === destino));
-        botao.disabled = destino === "forno" && discipulos.some((item) => item.tarefa === "forno" && item.id !== discipulo.id);
-        botao.addEventListener("click", () => {
-          Game.definirTarefa(discipulo.id, destino);
-          atualizar();
+  function posicionarBoneco(boneco, destino) {
+    if (boneco.parentElement === destino) return;
+    const areaAnterior = boneco.parentElement;
+    const nomeAreaAnterior = Object.keys(areasTerritorio).find((nome) => areasTerritorio[nome] === areaAnterior);
+    const nomeAreaDestino = Object.keys(areasTerritorio).find((nome) => areasTerritorio[nome] === destino);
+    const posicaoAnterior = boneco.isConnected ? boneco.getBoundingClientRect() : null;
+    destino.append(boneco);
+    if (!posicaoAnterior) return;
+
+    const posicaoNova = boneco.getBoundingClientRect();
+    const centroSala = areasTerritorio.lider.getBoundingClientRect();
+    const passarPeloSala = nomeAreaAnterior && nomeAreaAnterior !== "lider" && nomeAreaDestino !== "lider";
+    const deslocamentoInicial = {
+      x: posicaoAnterior.left + posicaoAnterior.width / 2 - posicaoNova.left - posicaoNova.width / 2,
+      y: posicaoAnterior.top + posicaoAnterior.height / 2 - posicaoNova.top - posicaoNova.height / 2
+    };
+    const deslocamentoSala = {
+      x: centroSala.left + centroSala.width / 2 - posicaoNova.left - posicaoNova.width / 2,
+      y: centroSala.top + centroSala.height / 2 - posicaoNova.top - posicaoNova.height / 2
+    };
+
+    boneco.classList.add("walking");
+    boneco.style.transition = "none";
+    boneco.style.transform = `translate(${deslocamentoInicial.x}px, ${deslocamentoInicial.y}px)`;
+    boneco.getBoundingClientRect();
+
+    function animarTrecho(deslocamento, aoTerminar) {
+      let terminou = false;
+      const encerrar = () => {
+        if (terminou) return;
+        terminou = true;
+        boneco.removeEventListener("transitionend", ouvirFim);
+        window.clearTimeout(limite);
+        aoTerminar();
+      };
+      const ouvirFim = (evento) => {
+        if (evento.propertyName === "transform") encerrar();
+      };
+      const limite = window.setTimeout(encerrar, CONFIG.duracaoCaminhadaMs);
+      boneco.addEventListener("transitionend", ouvirFim);
+      boneco.style.transform = `translate(${deslocamento.x}px, ${deslocamento.y}px)`;
+    }
+
+    window.requestAnimationFrame(() => {
+      boneco.style.transition = "";
+      if (passarPeloSala) {
+        animarTrecho(deslocamentoSala, () => {
+          boneco.style.transition = "none";
+          boneco.getBoundingClientRect();
+          window.requestAnimationFrame(() => {
+            boneco.style.transition = "";
+            animarTrecho({ x: 0, y: 0 }, () => {
+              boneco.style.transform = "";
+              boneco.classList.remove("walking");
+            });
+          });
         });
-        acoes.append(botao);
-      });
-      cartao.append(retrato, detalhes, acoes);
-      elementos.lista.append(cartao);
+      } else {
+        animarTrecho({ x: 0, y: 0 }, () => {
+          boneco.style.transform = "";
+          boneco.classList.remove("walking");
+        });
+      }
     });
   }
 
-  function atualizar() {
-    const estado = Game.obterEstado();
+  function desenharTerritorio(estado) {
+    const idsAtuais = new Set(["lider", ...estado.discipulos.map((discipulo) => discipulo.id)]);
+    personagensTerritorio.forEach((boneco, id) => {
+      if (!idsAtuais.has(id)) {
+        boneco.remove();
+        personagensTerritorio.delete(id);
+      }
+    });
+
+    let lider = personagensTerritorio.get("lider");
+    if (!lider) lider = criarBoneco("lider", "Líder", "lider", true);
+    lider.classList.add("is-leader");
+    lider.classList.remove("is-working");
+    posicionarBoneco(lider, areasTerritorio.lider);
+
+    estado.discipulos.forEach((discipulo) => {
+      let boneco = personagensTerritorio.get(discipulo.id);
+      if (!boneco) boneco = criarBoneco(discipulo.id, discipulo.nome, discipulo.raiz);
+      ["root-terra", "root-madeira", "root-fogo"].forEach((classe) => boneco.classList.remove(classe));
+      boneco.classList.add(`root-${discipulo.raiz}`);
+      const raiz = CONFIG.raizesDiscipulo.find((item) => item.id === discipulo.raiz);
+      boneco.querySelector(".character-name").textContent = discipulo.nome;
+      boneco.setAttribute("aria-label", `${discipulo.nome}, abrir detalhes do discípulo`);
+      boneco.classList.toggle("is-working", !(discipulo.tarefa === "forno" && estado.fornoAguardandoErvas));
+      posicionarBoneco(boneco, areasTerritorio[discipulo.tarefa]);
+    });
+    atualizarTaxasTerritorio(estado);
+    if (elementos.dialogoPersonagem.open) atualizarPainelPersonagem(estado);
+  }
+
+  function abrirPainelPersonagem(id) {
+    personagemSelecionado = id;
+    atualizarPainelPersonagem(Game.obterEstado());
+    elementos.dialogoPersonagem.showModal();
+  }
+
+  function atualizarPainelPersonagem(estado) {
+    if (personagemSelecionado === "lider") {
+      elementos.nomePersonagem.textContent = "Líder";
+      elementos.raizPersonagem.textContent = "Qi · Salão do líder";
+      elementos.raridadePersonagem.textContent = "Líder da seita";
+      elementos.bonusPersonagem.textContent = `Meditação contínua: +${taxaFormatada.format(CONFIG.qiPorCiclo / CONFIG.segundosPorQi)} qi/s.`;
+      elementos.tarefasPersonagem.hidden = true;
+      elementos.statusTarefaPersonagem.textContent = "O líder permanece no salão, sempre meditando.";
+      return;
+    }
+
+    const discipulo = estado.discipulos.find((item) => item.id === personagemSelecionado);
+    if (!discipulo) {
+      elementos.dialogoPersonagem.close();
+      return;
+    }
+
+    const raiz = CONFIG.raizesDiscipulo.find((item) => item.id === discipulo.raiz);
+    const raridade = CONFIG.raridadesDiscipulo.find((item) => item.id === discipulo.raridade);
+    elementos.nomePersonagem.textContent = discipulo.nome;
+    elementos.raizPersonagem.textContent = `Raiz ${raiz.nome} · túnica na cor da raiz`;
+    elementos.raridadePersonagem.textContent = `${raridade.nome} ${raridade.estrelas}`;
+    elementos.bonusPersonagem.textContent = fraseBonusRaiz(raiz, raridade, discipulo.tarefa);
+    elementos.tarefasPersonagem.hidden = false;
+    elementos.statusTarefaPersonagem.textContent = `Tarefa atual: ${nomesTarefas[discipulo.tarefa]}`;
+
+    elementos.tarefasPersonagem.querySelectorAll("[data-task]").forEach((botao) => {
+      botao.setAttribute("aria-pressed", String(discipulo.tarefa === botao.dataset.task));
+      botao.disabled = botao.dataset.task === "forno" && estado.discipulos.some((item) => item.tarefa === "forno" && item.id !== discipulo.id);
+    });
+  }
+
+  function atualizarTaxasTerritorio(estado) {
+    ["mina", "jardim"].forEach((local) => {
+      const nivel = local === "mina" ? estado.nivelMina : estado.nivelJardim;
+      let total = 0;
+      estado.discipulos.filter((discipulo) => discipulo.tarefa === local).forEach((discipulo) => {
+        const raiz = CONFIG.raizesDiscipulo.find((item) => item.id === discipulo.raiz);
+        const raridade = CONFIG.raridadesDiscipulo.find((item) => item.id === discipulo.raridade);
+        const vigor = estado.vigorAtivo?.discipuloId === discipulo.id ? CONFIG.bonusProducaoPilulaVigor : 0;
+        const base = CONFIG.producaoPorCiclo * (1 + CONFIG.aumentoProducaoPorNivel * nivel) * (1 + vigor) / CONFIG.segundosPorProducao;
+        const bonus = raiz.local === local ? raridade.bonus : 0;
+        total += base * (1 + bonus);
+      });
+      const recurso = local === "mina" ? "pedras" : "ervas";
+      taxasTerritorio[local].textContent = `${taxaFormatada.format(total)} ${recurso}/s`;
+    });
+
+    let pilulasPorSegundo = 0;
+    if (!estado.fornoAguardandoErvas) {
+      estado.discipulos.filter((discipulo) => discipulo.tarefa === "forno").forEach((discipulo) => {
+        const raiz = CONFIG.raizesDiscipulo.find((item) => item.id === discipulo.raiz);
+        const raridade = CONFIG.raridadesDiscipulo.find((item) => item.id === discipulo.raridade);
+        const vigor = estado.vigorAtivo?.discipuloId === discipulo.id ? CONFIG.bonusProducaoPilulaVigor : 0;
+        const base = CONFIG.pilulasPorCiclo * (1 + vigor) / CONFIG.segundosPorPilula;
+        const bonus = raiz.local === "forno" ? raridade.bonus : 0;
+        pilulasPorSegundo += base * (1 + bonus);
+      });
+    }
+    taxasTerritorio.forno.textContent = `${taxaFormatada.format(pilulasPorSegundo)} pílulas/s`;
+
+    const qiPorSegundo = CONFIG.qiPorCiclo / CONFIG.segundosPorQi;
+    taxasTerritorio.lider.textContent = `${taxaFormatada.format(qiPorSegundo)} qi/s`;
+  }
+
+  function mostrarGanho(personagemId, quantidade, simbolo) {
+    const boneco = personagensTerritorio.get(personagemId);
+    if (!boneco) return;
+    const posicao = boneco.getBoundingClientRect();
+    const bolha = document.createElement("span");
+    bolha.className = "floating-gain";
+    bolha.textContent = `+${inteiro.format(quantidade)} ${simbolo}`;
+    bolha.style.setProperty("--duracao-bolha", `${CONFIG.duracaoBolhaVisualMs}ms`);
+    bolha.style.position = "fixed";
+    bolha.style.left = `${posicao.left + posicao.width / 2}px`;
+    bolha.style.top = `${posicao.top}px`;
+    document.body.append(bolha);
+    window.setTimeout(() => bolha.remove(), CONFIG.duracaoBolhaVisualMs);
+  }
+
+  function mostrarProducoes(antes, depois) {
+    qiVisualAcumulado += depois.recursos.qi - antes.recursos.qi;
+    segundosBolhaQi += CONFIG.segundosPorQi;
+    if (segundosBolhaQi >= CONFIG.intervaloBolhaQiSegundos) {
+      mostrarGanho("lider", qiVisualAcumulado, "✧");
+      segundosBolhaQi = 0;
+      qiVisualAcumulado = 0;
+    }
+
+    antes.discipulos.forEach((discipulo) => {
+      const raiz = CONFIG.raizesDiscipulo.find((item) => item.id === discipulo.raiz);
+      const raridade = CONFIG.raridadesDiscipulo.find((item) => item.id === discipulo.raridade);
+      const bonusRaiz = raiz.local === discipulo.tarefa ? raridade.bonus : 0;
+      const bonusVigor = antes.vigorAtivo?.discipuloId === discipulo.id ? CONFIG.bonusProducaoPilulaVigor : 0;
+
+      if (discipulo.tarefa === "forno") {
+        const tipo = antes.receitaForno;
+        const produzido = depois.pilulas[tipo] - antes.pilulas[tipo];
+        if (produzido > 0) mostrarGanho(discipulo.id, produzido, tipo === "qi" ? "✧" : "✦");
+        return;
+      }
+
+      if (discipulo.segundosTrabalhados + CONFIG.segundosPorQi < CONFIG.segundosPorProducao) return;
+      const nivel = discipulo.tarefa === "mina" ? antes.nivelMina : antes.nivelJardim;
+      const quantidade = CONFIG.producaoPorCiclo *
+        (1 + CONFIG.aumentoProducaoPorNivel * nivel) *
+        (1 + bonusVigor) *
+        (1 + bonusRaiz);
+      mostrarGanho(discipulo.id, quantidade, discipulo.tarefa === "mina" ? "◈" : "❋");
+    });
+  }
+
+  function atualizar(estadoAtual = Game.obterEstado()) {
+    const estado = estadoAtual;
     elementos.pedras.textContent = inteiro.format(estado.recursos.pedras);
     elementos.ervas.textContent = inteiro.format(estado.recursos.ervas);
     elementos.qi.textContent = inteiro.format(estado.recursos.qi);
     elementos.taxaMeditacao.innerHTML = `+${inteiro.format(CONFIG.qiPorCiclo)} <small>qi / s</small>`;
-    elementos.quantidade.textContent = estado.discipulos.length;
-    elementos.vagas.textContent = estado.vagas;
-    desenharDiscipulos(estado.discipulos);
+    desenharTerritorio(estado);
     atualizarAlquimia(estado);
 
     elementos.custoRecrutar.textContent = `· ${inteiro.format(estado.custos.recrutamento)} pedras`;
@@ -154,11 +375,15 @@
       estado.discipulos.forEach((discipulo) => {
         const opcao = document.createElement("option");
         opcao.value = discipulo.id;
-        opcao.textContent = discipulo.nome;
         elementos.alvoVigor.append(opcao);
       });
       elementos.alvoVigor.value = estado.discipulos.some((discipulo) => discipulo.id === alvoAnterior) ? alvoAnterior : estado.discipulos[0].id;
     }
+    estado.discipulos.forEach((discipulo, indice) => {
+      const raiz = CONFIG.raizesDiscipulo.find((item) => item.id === discipulo.raiz);
+      const raridade = CONFIG.raridadesDiscipulo.find((item) => item.id === discipulo.raridade);
+      elementos.alvoVigor.options[indice].textContent = `${discipulo.nome} · ${raridade.estrelas} · ${fraseBonusRaiz(raiz, raridade, discipulo.tarefa)}`;
+    });
 
     elementos.qtdPilulasQi.textContent = inteiro.format(estado.pilulas.qi);
     elementos.qtdPilulasVigor.textContent = inteiro.format(estado.pilulas.vigor);
@@ -177,7 +402,68 @@
     }
   }
 
-  elementos.recrutar.addEventListener("click", () => { Game.recrutar(); atualizar(); });
+  function mostrarCandidatos(candidatos) {
+    const estado = Game.obterEstado();
+    elementos.listaCandidatos.replaceChildren();
+    elementos.custoDialogoRecrutar.textContent = `${inteiro.format(estado.custos.recrutamento)} pedras espirituais`;
+    elementos.statusRecrutamento.textContent = "";
+
+    candidatos.forEach((candidato) => {
+      const raiz = CONFIG.raizesDiscipulo.find((item) => item.id === candidato.raiz);
+      const raridade = CONFIG.raridadesDiscipulo.find((item) => item.id === candidato.raridade);
+      const cartao = document.createElement("article");
+      cartao.className = `candidate-card rarity-${raridade.id}`;
+
+      const topo = document.createElement("div");
+      topo.className = "candidate-top";
+      const nome = document.createElement("h3");
+      nome.textContent = candidato.nome;
+      const nivel = document.createElement("span");
+      nivel.className = "candidate-rarity";
+      nivel.textContent = `${raridade.nome} ${raridade.estrelas}`;
+      topo.append(nome, nivel);
+
+      const raizTexto = document.createElement("p");
+      raizTexto.className = "candidate-detail";
+      raizTexto.textContent = `Raiz ${raiz.nome} · local ideal: ${raiz.nomeLocal}`;
+      const bonusTexto = document.createElement("p");
+      bonusTexto.className = "candidate-bonus";
+      bonusTexto.textContent = `${raiz.nome}: +${porcentagem.format(raridade.bonus)} só ${raiz.preposicaoLocal} ${raiz.nomeLocal}.`;
+
+      const escolher = document.createElement("button");
+      escolher.type = "button";
+      escolher.className = "action-button candidate-choose";
+      escolher.textContent = `Escolher · ${inteiro.format(estado.custos.recrutamento)} pedras`;
+      escolher.disabled = estado.recursos.pedras < estado.custos.recrutamento;
+      escolher.addEventListener("click", () => {
+        if (Game.recrutar(candidato.id)) {
+          elementos.dialogoRecrutar.close();
+          atualizar();
+        } else {
+          elementos.statusRecrutamento.textContent = "Não foi possível recrutar: confira as pedras e as vagas disponíveis.";
+          atualizar();
+        }
+      });
+
+      cartao.append(topo, raizTexto, bonusTexto, escolher);
+      elementos.listaCandidatos.append(cartao);
+    });
+  }
+
+  elementos.recrutar.addEventListener("click", () => {
+    mostrarCandidatos(Game.prepararCandidatos());
+    elementos.dialogoRecrutar.showModal();
+  });
+  elementos.cancelarRecrutamento.addEventListener("click", () => elementos.dialogoRecrutar.close());
+  elementos.fecharPersonagem.addEventListener("click", () => elementos.dialogoPersonagem.close());
+  elementos.dialogoPersonagem.addEventListener("close", () => { personagemSelecionado = null; });
+  elementos.tarefasPersonagem.addEventListener("click", (evento) => {
+    const botao = evento.target.closest("[data-task]");
+    if (!botao || botao.disabled || personagemSelecionado === "lider") return;
+    Game.definirTarefa(personagemSelecionado, botao.dataset.task);
+    elementos.dialogoPersonagem.close();
+    atualizar();
+  });
   elementos.melhorarMina.addEventListener("click", () => { Game.melhorar("mina"); atualizar(); });
   elementos.melhorarJardim.addEventListener("click", () => { Game.melhorar("jardim"); atualizar(); });
   elementos.romper.addEventListener("click", () => { Game.romperReino(); atualizar(); });
@@ -196,8 +482,11 @@
   function iniciarRelogio() {
     if (intervaloJogo !== null) return;
     intervaloJogo = window.setInterval(() => {
+      const estadoAnterior = Game.obterEstado();
       Game.avancarTempo();
-      atualizar();
+      const estadoAtual = Game.obterEstado();
+      mostrarProducoes(estadoAnterior, estadoAtual);
+      atualizar(estadoAtual);
     }, CONFIG.segundosPorQi * CONFIG.milissegundosPorSegundo);
   }
 

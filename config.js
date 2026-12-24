@@ -19,9 +19,28 @@ const CONFIG = {
   milissegundosPorSegundo: 1000,
   limiteProducaoOfflineSegundos: 28800,
   limiteAvisoRetornoSegundos: 60,
+  intervaloBolhaQiSegundos: 5,
+  duracaoBolhaVisualMs: 1100,
+  duracaoCaminhadaMs: 700,
   chaveSalvamento: "vale-da-nuvem-save-v1",
-  versaoSalvamento: 2,
-  versoesSalvamentoAceitas: [1, 2],
+  versaoSalvamento: 3,
+  versoesSalvamentoAceitas: [1, 2, 3],
+  candidatosPorRecrutamento: 3,
+  raridadesDiscipulo: [
+    { id: "comum", nome: "Comum", estrelas: "★", peso: 80, bonus: 0.2 },
+    { id: "raro", nome: "Raro", estrelas: "★★", peso: 18, bonus: 0.4 },
+    { id: "lendario", nome: "Lendário", estrelas: "★★★", peso: 2, bonus: 0.6 }
+  ],
+  raizesDiscipulo: [
+    { id: "terra", nome: "Terra", local: "mina", nomeLocal: "Mina", preposicaoLocal: "na" },
+    { id: "madeira", nome: "Madeira", local: "jardim", nomeLocal: "Jardim", preposicaoLocal: "no" },
+    { id: "fogo", nome: "Fogo", local: "forno", nomeLocal: "Forno", preposicaoLocal: "no" }
+  ],
+  nomesCandidatos: [
+    "An Rui", "Bai Xue", "Chen Bo", "Duan Li", "Feng Hua", "Guo Lin",
+    "Han Wei", "Jin Tao", "Luo Fen", "Mei Lan", "Ning Yu", "Qiao Ren",
+    "Su Yan", "Tang Mo", "Wei Jun", "Xia Qing", "Yan Fei", "Zhou Kai"
+  ],
   ervasPorPilula: 10,
   segundosPorPilula: 30,
   pilulasPorCiclo: 1,
