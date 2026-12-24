@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101b18">
+  <title>Vale da Nuvem — Cultivo</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="game-shell">
+    <header class="topbar">
+      <div class="brand-mark" aria-hidden="true">雲</div>
+      <div>
+        <p class="eyebrow">DIÁRIO DE CULTIVO</p>
+        <h1>Vale da Nuvem</h1>
+      </div>
+      <span class="chapter-tag">Pátio interno</span>
+    </header>
+
+    <section class="welcome" aria-labelledby="welcome-title">
+      <div>
+        <p class="eyebrow">UM NOVO DIA COMEÇA</p>
+        <h2 id="welcome-title">Cultive com serenidade.</h2>
+        <p class="welcome-copy">Seus discípulos trabalham enquanto o líder aprofunda sua conexão com o qi.</p>
+      </div>
+      <div class="welcome-seal" aria-hidden="true"><span>☯</span></div>
+    </section>
+
+    <section class="resources" aria-label="Recursos do clã">
+      <article class="resource-card stone-card">
+        <span class="resource-icon" aria-hidden="true">◈</span>
+        <div><p class="resource-label">Pedras espirituais</p><p class="resource-value"><span id="stones">0</span><small> pedras</small></p></div>
+        <span class="resource-hint">MINA</span>
+      </article>
+      <article class="resource-card herb-card">
+        <span class="resource-icon" aria-hidden="true">❋</span>
+        <div><p class="resource-label">Ervas</p><p class="resource-value"><span id="herbs">0</span><small> ervas</small></p></div>
+        <span class="resource-hint">JARDIM</span>
+      </article>
+      <article class="resource-card qi-card">
+        <span class="resource-icon" aria-hidden="true">✧</span>
+        <div><p class="resource-label">Qi</p><p class="resource-value"><span id="qi">0</span><small> qi</small></p></div>
+        <span class="resource-hint">MEDITAÇÃO</span>
+      </article>
+    </section>
+
+    <section class="disciples-section" aria-labelledby="disciples-title">
+      <div class="section-heading">
+        <div><p class="eyebrow">VIDA NO PÁTIO</p><h2 id="disciples-title">Seus discípulos</h2></div>
+        <span class="capacity"><span id="disciple-count">0</span> / <span id="capacity">0</span> vagas</span>
+      </div>
+      <div id="disciples" class="disciple-list"></div>
+    </section>
+
+    <section class="management-section" aria-label="Gestão do clã">
+      <article class="management-card recruitment-card">
+        <div class="management-heading"><div><p class="eyebrow">CRESCIMENTO DO CLÃ</p><h2>Recrutar discípulo</h2></div><span class="management-icon" aria-hidden="true">✦</span></div>
+        <p class="management-copy">Convide alguém para trabalhar no pátio.</p>
+        <button id="recruit-button" class="action-button" type="button">Recrutar <span id="recruit-cost"></span></button>
+        <p id="recruit-hint" class="action-hint"></p>
+      </article>
+
+      <article class="management-card upgrades-card">
+        <div class="management-heading"><div><p class="eyebrow">EFICIÊNCIA</p><h2>Melhorias</h2></div><span class="management-icon" aria-hidden="true">⌁</span></div>
+        <div class="upgrade-row"><div><h3>Mina <span id="mine-level" class="level-tag"></span></h3><p id="mine-bonus" class="action-hint"></p></div><button id="mine-upgrade" class="upgrade-button" type="button"></button></div>
+        <div class="upgrade-row"><div><h3>Jardim <span id="garden-level" class="level-tag"></span></h3><p id="garden-bonus" class="action-hint"></p></div><button id="garden-upgrade" class="upgrade-button" type="button"></button></div>
+      </article>
+    </section>
+
+    <section class="realm-card" aria-labelledby="realm-title">
+      <div class="realm-emblem" aria-hidden="true">☯</div>
+      <div class="realm-info"><p class="eyebrow">CAMINHO DO LÍDER</p><h2 id="realm-title"></h2><p id="realm-description" class="realm-description"></p></div>
+      <div class="breakthrough-area"><p class="eyebrow">PRÓXIMO ROMPIMENTO</p><p id="breakthrough-cost" class="breakthrough-cost"></p><button id="breakthrough-button" class="action-button" type="button">Romper reino</button></div>
+    </section>
+
+    <section class="leader-note" aria-label="Meditação do líder">
+      <span class="leader-symbol" aria-hidden="true">☯</span>
+      <div><p class="leader-title">O líder medita</p><p class="leader-copy">Uma mente tranquila atrai qi continuamente.</p></div>
+      <span id="meditation-rate" class="meditation-rate"></span>
+    </section>
+
+    <dialog id="offline-dialog" class="offline-dialog" aria-labelledby="offline-title">
+      <div class="offline-panel">
+        <span class="offline-mark" aria-hidden="true">✧</span>
+        <p class="eyebrow">SEU CULTIVO PROSSEGUIU</p>
+        <h2 id="offline-title">Bem-vindo de volta</h2>
+        <p id="offline-message" class="offline-message" role="status"></p>
+        <button id="continue-button" class="action-button continue-button" type="button">Continuar</button>
+      </div>
+    </dialog>
+    <div class="reset-row"><button id="reset-button" class="reset-button" type="button">Reiniciar jogo</button></div>
+
+    <footer>Que o caminho se revele um passo de cada vez.</footer>
+  </main>
+  <script src="config.js"></script>
+  <script src="game.js"></script>
+  <script src="ui.js"></script>
+</body>
+</html>

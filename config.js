@@ -1,0 +1,34 @@
+// Números e dados iniciais do jogo ficam reunidos aqui.
+const CONFIG = {
+  vagas: 3,
+  segundosPorProducao: 5,
+  segundosPorQi: 1,
+  producaoPorCiclo: 1,
+  qiPorCiclo: 1,
+  custoRecrutamentoInicial: 50,
+  aumentoCustoRecrutamento: 1.5,
+  custoMelhoriaInicial: 100,
+  multiplicadorCustoMelhoria: 1.6,
+  aumentoProducaoPorNivel: 0.25,
+  custoQiRompimentoInicial: 300,
+  custoErvasRompimentoInicial: 30,
+  multiplicadorCustoRompimento: 3,
+  intervaloSalvamentoSegundos: 5,
+  segundosPorHora: 3600,
+  segundosPorMinuto: 60,
+  milissegundosPorSegundo: 1000,
+  limiteProducaoOfflineSegundos: 28800,
+  chaveSalvamento: "vale-da-nuvem-save-v1",
+  versaoSalvamento: 1,
+  nomeDiscipuloRecrutado: "Discípulo",
+  reinos: ["Refinamento de Qi", "Fundação", "Núcleo Dourado", "Alma Nascente"],
+  recursosIniciais: {
+    pedras: 0,
+    ervas: 0,
+    qi: 0
+  },
+  discipulosIniciais: [
+    { id: "lin-mei", nome: "Lin Mei", tarefa: "mina" },
+    { id: "shen-yu", nome: "Shen Yu", tarefa: "jardim" }
+  ]
+};
