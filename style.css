@@ -308,6 +308,24 @@ footer { padding: 19px 0 0; color: #66756b; text-align: center; font: italic 11p
 .vigor-target { display: grid; grid-template-columns: minmax(0, 1fr) minmax(130px, 220px); align-items: center; gap: 12px; margin-top: 12px; }
 .vigor-status { margin: 10px 0 0; color: #aebda7; font-size: 11px; line-height: 1.5; }
 .alchemy-card select:focus-visible { outline: 2px solid #d9bc7c; outline-offset: 2px; }
+.cloud-card { margin-top: 13px; padding: 18px; border: 1px solid rgba(151, 184, 196, .16); border-radius: 13px; background: linear-gradient(135deg, rgba(36, 50, 49, .94), rgba(25, 37, 32, .94)); }
+.cloud-heading { display: flex; align-items: center; justify-content: space-between; }
+.cloud-heading h2 { margin: 0; font: 600 20px Georgia, serif; }
+.cloud-status { margin: 10px 0 14px; color: #b6c3b7; font-size: 11px; line-height: 1.5; }
+.cloud-auth-form { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 8px 11px; }
+.cloud-auth-form label { color: #bdc8ba; font-size: 11px; }
+.cloud-auth-form input { min-width: 0; min-height: 38px; padding: 0 10px; color: var(--ink); border: 1px solid #3c4a3d; border-radius: 8px; background: #1b2821; font: 12px 'Segoe UI', Arial, sans-serif; }
+.cloud-auth-form input:focus-visible { outline: 2px solid #d9bc7c; outline-offset: 2px; }
+.cloud-actions { display: flex; flex-wrap: wrap; gap: 8px; grid-column: 1 / -1; margin-top: 4px; }
+.cloud-actions .action-button, .cloud-actions .secondary-button, .cloud-conflict-actions button { min-height: 39px; padding: 0 13px; font-size: 11px; }
+.secondary-button { min-height: 38px; padding: 0 13px; color: #c4cec2; border: 1px solid #46564b; border-radius: 8px; background: #202e27; font: 500 11px 'Segoe UI', Arial, sans-serif; cursor: pointer; }
+.secondary-button:hover { border-color: #8a7951; background: #2a352a; }
+.secondary-button:focus-visible { outline: 2px solid #d9bc7c; outline-offset: 2px; }
+.cloud-card > .reset-button { margin-top: 12px; }
+.cloud-card > .secondary-button { margin-top: 6px; }
+.cloud-conflict-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 18px; }
+.cloud-conflict-actions .action-button, .cloud-conflict-actions .secondary-button { width: 100%; min-height: 44px; white-space: normal; }
+.cloud-card [hidden] { display: none; }
 
 @media (max-width: 620px) {
   .game-shell { width: min(100% - 28px, 500px); padding-top: 20px; }
@@ -350,6 +368,10 @@ footer { padding: 19px 0 0; color: #66756b; text-align: center; font: italic 11p
   .character-token { flex-basis: 50px; }
   .character-panel { padding: 22px 18px; }
   .character-task-actions { gap: 5px; }
+  .cloud-card { padding: 14px; }
+  .cloud-auth-form { grid-template-columns: 1fr; gap: 6px; }
+  .cloud-actions { grid-column: 1; }
+  .cloud-conflict-actions { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 370px) {

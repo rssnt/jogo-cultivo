@@ -57,6 +57,8 @@ const Game = (() => {
 
   let estado = estadoNovo();
   let ultimoSalvamento = Date.now();
+  let versaoNuvem = null;
+  let usuarioNuvemId = null;
 
   function arredondarCusto(valor) {
     return Math.ceil(valor);
@@ -84,6 +86,8 @@ const Game = (() => {
       const pacote = {
         versao: CONFIG.versaoSalvamento,
         salvoEm: ultimoSalvamento,
+        versaoNuvem,
+        usuarioNuvemId,
         estado
       };
       localStorage.setItem(CONFIG.chaveSalvamento, JSON.stringify(pacote));
@@ -202,9 +206,14 @@ const Game = (() => {
 
     if (!pacoteValido(pacote)) {
       estado = estadoNovo();
+      versaoNuvem = null;
+      usuarioNuvemId = null;
       salvar();
       return null;
     }
+
+    versaoNuvem = typeof pacote.versaoNuvem === "string" ? pacote.versaoNuvem : null;
+    usuarioNuvemId = typeof pacote.usuarioNuvemId === "string" ? pacote.usuarioNuvemId : null;
 
     const discipulosCarregados = pacote.estado.discipulos.map((discipulo) => ({
       ...discipulo,
@@ -388,5 +397,14 @@ const Game = (() => {
     };
   }
 
-  return { iniciar, retornar, salvar, reiniciar, definirTarefa, definirReceitaForno, usarPilula, prepararCandidatos, recrutar, melhorar, romperReino, avancarTempo, obterEstado };
+  function definirVersaoNuvem(userId, savedAt) {
+    usuarioNuvemId = typeof userId === "string" ? userId : null;
+    versaoNuvem = typeof savedAt === "string" ? savedAt : null;
+  }
+
+  function obterVersaoNuvem() {
+    return { userId: usuarioNuvemId, savedAt: versaoNuvem };
+  }
+
+  return { iniciar, retornar, salvar, reiniciar, definirTarefa, definirReceitaForno, usarPilula, prepararCandidatos, recrutar, melhorar, romperReino, avancarTempo, obterEstado, definirVersaoNuvem, obterVersaoNuvem };
 })();

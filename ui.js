@@ -24,8 +24,11 @@
     dialogoPersonagem: pegar("character-dialog"), fecharPersonagem: pegar("character-close"),
     nomePersonagem: pegar("character-dialog-name"), raizPersonagem: pegar("character-dialog-root"),
     raridadePersonagem: pegar("character-dialog-rarity"), bonusPersonagem: pegar("character-dialog-bonus"),
-    tarefasPersonagem: pegar("character-task-actions"), statusTarefaPersonagem: pegar("character-task-status")
+    tarefasPersonagem: pegar("character-task-actions"), statusTarefaPersonagem: pegar("character-task-status"),
+    statusNuvem: pegar("cloud-status"), formularioNuvem: pegar("cloud-auth-form"), emailNuvem: pegar("cloud-email"), senhaNuvem: pegar("cloud-password"), entrarNuvem: pegar("cloud-sign-in"), criarContaNuvem: pegar("cloud-sign-up"), sairNuvem: pegar("cloud-sign-out"), sincronizarNuvem: pegar("cloud-sync-now"),
+    dialogoConflitoNuvem: pegar("cloud-conflict-dialog"), infoConflitoNuvem: pegar("cloud-conflict-info"), usarSaveLocal: pegar("cloud-use-local"), usarSaveNuvem: pegar("cloud-use-cloud")
   };
+  elementos.senhaNuvem.minLength = CONFIG.tamanhoMinimoSenha;
 
   const areasTerritorio = {
     mina: pegar("occupants-mina"),
@@ -43,6 +46,8 @@
   let personagemSelecionado = null;
   let segundosBolhaQi = 0;
   let qiVisualAcumulado = 0;
+  let saveNuvemPendente = null;
+  let checagemNuvemAtiva = false;
 
   const nomesTarefas = { mina: "Mina", jardim: "Jardim", forno: "Forno" };
   const inteiro = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
@@ -350,6 +355,100 @@
     }
   }
 
+  function atualizarControlesNuvem(mensagem) {
+    const logado = CloudSave.configurado() && CloudSave.logado();
+    elementos.formularioNuvem.hidden = logado;
+    elementos.sairNuvem.hidden = !logado;
+    elementos.sincronizarNuvem.hidden = !logado;
+    if (mensagem) elementos.statusNuvem.textContent = mensagem;
+    else if (!CloudSave.configurado()) elementos.statusNuvem.textContent = "Preencha a URL e a chave pública em config.js. Enquanto isso, o save local continua funcionando.";
+    else if (logado) elementos.statusNuvem.textContent = `Conectado como ${CloudSave.usuario().email}. O jogo salva localmente e sincroniza na nuvem.`;
+    else elementos.statusNuvem.textContent = "Sem login, seu jogo usa o save local.";
+  }
+
+  function lerMarcadorNuvem() {
+    return Game.obterVersaoNuvem();
+  }
+
+  function guardarMarcadorNuvem(registro) {
+    if (!registro?.saved_at || !CloudSave.usuario()?.id) return;
+    Game.definirVersaoNuvem(CloudSave.usuario().id, registro.saved_at);
+  }
+
+  async function abrirConflitoNuvem(mensagem = "Outro aparelho gravou um save mais recente. O seu save local não foi enviado.") {
+    try {
+      const registroNuvem = await CloudSave.obterSave();
+      if (!registroNuvem?.save_data) {
+        atualizarControlesNuvem("A versão da nuvem mudou. Nenhum save foi enviado; tente sincronizar novamente.");
+        return;
+      }
+      Game.salvar();
+      saveNuvemPendente = {
+        local: CloudSave.lerSaveLocal(),
+        nuvem: registroNuvem.save_data,
+        savedAt: registroNuvem.saved_at
+      };
+      elementos.infoConflitoNuvem.textContent = `${mensagem} Versão da nuvem: ${registroNuvem.saved_at}. Escolha qual progresso manter.`;
+      if (!elementos.dialogoConflitoNuvem.open) elementos.dialogoConflitoNuvem.showModal();
+      atualizarControlesNuvem("Conflito detectado: escolha o save local ou o mais novo da nuvem.");
+    } catch (erro) {
+      atualizarControlesNuvem(`Seu save local está seguro, mas não consegui ler a versão atual da nuvem: ${erro.message}`);
+    }
+  }
+
+  async function sincronizarSaveNuvem(mensagem = "Salvando na nuvem…", forcar = false) {
+    if (!CloudSave.configurado() || !CloudSave.logado() || saveNuvemPendente || (checagemNuvemAtiva && !forcar)) return;
+    Game.salvar();
+    atualizarControlesNuvem(mensagem);
+    try {
+      const resultado = await CloudSave.sincronizarSaveLocal(() => {
+        const marcador = lerMarcadorNuvem();
+        return marcador?.userId === CloudSave.usuario()?.id ? marcador.savedAt : null;
+      });
+      guardarMarcadorNuvem(resultado.registro);
+      Game.salvar();
+      atualizarControlesNuvem(`Save na nuvem atualizado às ${new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}.`);
+    } catch (erro) {
+      if (erro.code === "SAVE_VERSION_CONFLICT") await abrirConflitoNuvem();
+      else atualizarControlesNuvem(`O save local está seguro. Falha na nuvem: ${erro.message}`);
+    }
+  }
+
+  async function conferirSaveNuvem() {
+    if (!CloudSave.configurado() || !CloudSave.logado() || checagemNuvemAtiva) return;
+    checagemNuvemAtiva = true;
+    atualizarControlesNuvem("Conferindo se esta conta já tem um save na nuvem…");
+    Game.salvar();
+    try {
+      const saveLocal = CloudSave.lerSaveLocal();
+      const registroNuvem = await CloudSave.obterSave();
+      if (!registroNuvem?.save_data) {
+        Game.salvar();
+        const novoRegistro = await CloudSave.gravarSave(CloudSave.lerSaveLocal() || saveLocal, null);
+        guardarMarcadorNuvem(novoRegistro);
+        Game.salvar();
+        atualizarControlesNuvem("Primeiro login: o save local foi enviado para a nuvem.");
+        return;
+      }
+
+      const marcador = lerMarcadorNuvem();
+      if (marcador?.userId === CloudSave.usuario().id && marcador.savedAt === registroNuvem.saved_at) {
+        await sincronizarSaveNuvem("Atualizando o save desta conta…", true);
+        return;
+      }
+
+      saveNuvemPendente = { local: saveLocal, nuvem: registroNuvem.save_data, savedAt: registroNuvem.saved_at };
+      elementos.infoConflitoNuvem.textContent = `Esta conta já tem um save na nuvem (saved_at: ${registroNuvem.saved_at}). Você pode enviar seu save local ou carregar o da nuvem.`;
+      elementos.dialogoConflitoNuvem.showModal();
+      atualizarControlesNuvem("Escolha qual progresso usar para esta conta.");
+    } catch (erro) {
+      if (erro.code === "SAVE_VERSION_CONFLICT") await abrirConflitoNuvem("A nuvem recebeu outro save durante a conexão. Seu save local foi preservado.");
+      else atualizarControlesNuvem(`O save local continua ativo. Não foi possível consultar a nuvem: ${erro.message}`);
+    } finally {
+      checagemNuvemAtiva = false;
+    }
+  }
+
   function atualizarAlquimia(estado) {
     elementos.receitaQi.checked = estado.receitaForno === "qi";
     elementos.receitaVigor.checked = estado.receitaForno === "vigor";
@@ -439,6 +538,7 @@
         if (Game.recrutar(candidato.id)) {
           elementos.dialogoRecrutar.close();
           atualizar();
+          sincronizarSaveNuvem();
         } else {
           elementos.statusRecrutamento.textContent = "Não foi possível recrutar: confira as pedras e as vagas disponíveis.";
           atualizar();
@@ -451,8 +551,10 @@
   }
 
   elementos.recrutar.addEventListener("click", () => {
+    const precisaSortear = Game.obterEstado().candidatosRecrutamento.length === 0;
     mostrarCandidatos(Game.prepararCandidatos());
     elementos.dialogoRecrutar.showModal();
+    if (precisaSortear) sincronizarSaveNuvem();
   });
   elementos.cancelarRecrutamento.addEventListener("click", () => elementos.dialogoRecrutar.close());
   elementos.fecharPersonagem.addEventListener("click", () => elementos.dialogoPersonagem.close());
@@ -463,20 +565,132 @@
     Game.definirTarefa(personagemSelecionado, botao.dataset.task);
     elementos.dialogoPersonagem.close();
     atualizar();
+    sincronizarSaveNuvem();
   });
-  elementos.melhorarMina.addEventListener("click", () => { Game.melhorar("mina"); atualizar(); });
-  elementos.melhorarJardim.addEventListener("click", () => { Game.melhorar("jardim"); atualizar(); });
-  elementos.romper.addEventListener("click", () => { Game.romperReino(); atualizar(); });
+  elementos.melhorarMina.addEventListener("click", () => { if (Game.melhorar("mina")) sincronizarSaveNuvem(); atualizar(); });
+  elementos.melhorarJardim.addEventListener("click", () => { if (Game.melhorar("jardim")) sincronizarSaveNuvem(); atualizar(); });
+  elementos.romper.addEventListener("click", () => { if (Game.romperReino()) sincronizarSaveNuvem(); atualizar(); });
   [elementos.receitaQi, elementos.receitaVigor].forEach((opcao) => {
-    opcao.addEventListener("change", () => { Game.definirReceitaForno(opcao.value); atualizar(); });
+    opcao.addEventListener("change", () => { Game.definirReceitaForno(opcao.value); atualizar(); sincronizarSaveNuvem(); });
   });
-  elementos.usarPilulaQi.addEventListener("click", () => { Game.usarPilula("qi"); atualizar(); });
-  elementos.usarPilulaVigor.addEventListener("click", () => { Game.usarPilula("vigor", elementos.alvoVigor.value); atualizar(); });
+  elementos.usarPilulaQi.addEventListener("click", () => { if (Game.usarPilula("qi")) sincronizarSaveNuvem(); atualizar(); });
+  elementos.usarPilulaVigor.addEventListener("click", () => { if (Game.usarPilula("vigor", elementos.alvoVigor.value)) sincronizarSaveNuvem(); atualizar(); });
   elementos.continuar.addEventListener("click", () => elementos.dialogoOffline.close());
   elementos.dialogoOffline.addEventListener("cancel", (evento) => evento.preventDefault());
 
+  async function autenticarNaNuvem(criarConta) {
+    if (!CloudSave.configurado()) {
+      atualizarControlesNuvem("Preencha a URL e a chave pública do Supabase em config.js.");
+      return;
+    }
+    if (criarConta && !elementos.formularioNuvem.reportValidity()) return;
+    const email = elementos.emailNuvem.value.trim();
+    const senha = elementos.senhaNuvem.value;
+    elementos.entrarNuvem.disabled = true;
+    elementos.criarContaNuvem.disabled = true;
+    atualizarControlesNuvem(criarConta ? "Criando sua conta…" : "Entrando…");
+    try {
+      if (criarConta) {
+        const resultado = await CloudSave.criarConta(email, senha);
+        if (resultado.precisaConfirmarEmail) {
+          atualizarControlesNuvem("Conta criada. Confirme o e-mail enviado pelo Supabase e depois entre.");
+          return;
+        }
+      } else {
+        await CloudSave.entrar(email, senha);
+      }
+      atualizarControlesNuvem();
+      await conferirSaveNuvem();
+    } catch (erro) {
+      atualizarControlesNuvem(`Não foi possível conectar: ${erro.message}`);
+    } finally {
+      elementos.entrarNuvem.disabled = false;
+      elementos.criarContaNuvem.disabled = false;
+    }
+  }
+
+  elementos.formularioNuvem.addEventListener("submit", (evento) => {
+    evento.preventDefault();
+    autenticarNaNuvem(false);
+  });
+  elementos.criarContaNuvem.addEventListener("click", () => autenticarNaNuvem(true));
+  elementos.sincronizarNuvem.addEventListener("click", () => sincronizarSaveNuvem("Sincronizando agora…"));
+  elementos.sairNuvem.addEventListener("click", async () => {
+    elementos.sairNuvem.disabled = true;
+    try {
+      await CloudSave.sair();
+    } catch (erro) {
+      // A sessão local é removida mesmo se o pedido de saída falhar.
+    }
+    saveNuvemPendente = null;
+    if (elementos.dialogoConflitoNuvem.open) elementos.dialogoConflitoNuvem.close();
+    atualizarControlesNuvem("Você saiu. O jogo continua usando o save local.");
+    elementos.sairNuvem.disabled = false;
+  });
+  elementos.usarSaveLocal.addEventListener("click", async () => {
+    const versaoMostrada = saveNuvemPendente?.savedAt;
+    elementos.usarSaveLocal.disabled = true;
+    try {
+      const registroAntesDoEnvio = await CloudSave.obterSave();
+      if (!registroAntesDoEnvio?.save_data) throw new Error("O save na nuvem não foi encontrado.");
+      if (registroAntesDoEnvio.saved_at !== versaoMostrada) {
+        saveNuvemPendente = {
+          local: CloudSave.lerSaveLocal(),
+          nuvem: registroAntesDoEnvio.save_data,
+          savedAt: registroAntesDoEnvio.saved_at
+        };
+        elementos.infoConflitoNuvem.textContent = `A nuvem mudou enquanto você escolhia. Versão atual: ${registroAntesDoEnvio.saved_at}. Confira e escolha novamente.`;
+        atualizarControlesNuvem("A nuvem mudou; nenhum save local foi enviado.");
+        return;
+      }
+      Game.salvar();
+      const pacote = CloudSave.lerSaveLocal() || saveNuvemPendente?.local;
+      elementos.dialogoConflitoNuvem.close();
+      atualizarControlesNuvem("Enviando o save local para a nuvem…");
+      const registro = await CloudSave.gravarSave(pacote, registroAntesDoEnvio.saved_at);
+      saveNuvemPendente = null;
+      guardarMarcadorNuvem(registro);
+      Game.salvar();
+      atualizarControlesNuvem("Save local escolhido e enviado para a nuvem.");
+    } catch (erro) {
+      saveNuvemPendente = null;
+      if (erro.code === "SAVE_VERSION_CONFLICT") await abrirConflitoNuvem();
+      else atualizarControlesNuvem(`O save local está seguro. Falha na nuvem: ${erro.message}`);
+    } finally {
+      elementos.usarSaveLocal.disabled = false;
+    }
+  });
+  elementos.usarSaveNuvem.addEventListener("click", async () => {
+    if (!saveNuvemPendente?.nuvem) return;
+    elementos.usarSaveNuvem.disabled = true;
+    try {
+      const registroNuvem = await CloudSave.obterSave();
+      if (!registroNuvem?.save_data) throw new Error("O save na nuvem não foi encontrado.");
+      const pacoteNuvem = {
+        ...registroNuvem.save_data,
+        versaoNuvem: registroNuvem.saved_at,
+        usuarioNuvemId: CloudSave.usuario().id
+      };
+      localStorage.setItem(CONFIG.chaveSalvamento, JSON.stringify(pacoteNuvem));
+      Game.definirVersaoNuvem(CloudSave.usuario().id, registroNuvem.saved_at);
+      const retorno = Game.iniciar();
+      saveNuvemPendente = null;
+      elementos.dialogoConflitoNuvem.close();
+      mostrarRetorno(retorno);
+      atualizar();
+      await sincronizarSaveNuvem("Save mais recente carregado; confirmando a versão na nuvem…");
+    } catch (erro) {
+      atualizarControlesNuvem(`Não consegui carregar o save da nuvem: ${erro.message}`);
+    } finally {
+      elementos.usarSaveNuvem.disabled = false;
+    }
+  });
+  elementos.dialogoConflitoNuvem.addEventListener("cancel", (evento) => evento.preventDefault());
+
   mostrarRetorno(Game.iniciar());
   atualizar();
+  atualizarControlesNuvem();
+  if (CloudSave.logado()) conferirSaveNuvem();
 
   let intervaloJogo = null;
   function iniciarRelogio() {
@@ -499,11 +713,13 @@
 
   iniciarRelogio();
   window.setInterval(() => Game.salvar(), CONFIG.intervaloSalvamentoSegundos * CONFIG.milissegundosPorSegundo);
+  window.setInterval(() => sincronizarSaveNuvem(), CONFIG.intervaloSalvamentoNuvemSegundos * CONFIG.milissegundosPorSegundo);
 
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
       pararRelogio();
       Game.salvar();
+      sincronizarSaveNuvem("Salvando antes de sair da página…");
     } else {
       mostrarRetorno(Game.retornar());
       atualizar();
@@ -514,6 +730,7 @@
   window.addEventListener("pagehide", () => {
     pararRelogio();
     Game.salvar();
+    sincronizarSaveNuvem("Salvando antes de fechar…");
   });
 
   window.addEventListener("pageshow", () => {
@@ -528,6 +745,7 @@
     if (window.confirm("Reiniciar o jogo e apagar todo o progresso salvo?")) {
       Game.reiniciar();
       atualizar();
+      sincronizarSaveNuvem("Enviando o jogo reiniciado para a nuvem…");
     }
   });
 })();

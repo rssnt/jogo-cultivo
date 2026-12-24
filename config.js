@@ -23,6 +23,14 @@ const CONFIG = {
   duracaoBolhaVisualMs: 1100,
   duracaoCaminhadaMs: 700,
   chaveSalvamento: "vale-da-nuvem-save-v1",
+  supabaseUrl: "https://bgbnglbzhkeswytqlvya.supabase.co", // Cole aqui a URL do projeto Supabase.
+  supabaseChavePublica: "sb_publishable_lFZzw21XTdzgIZS4U4rSfA_opgPh-72", // Cole aqui a chave sb_publishable pública.
+  supabaseTabelaSalvamentos: "cultivation_saves",
+  chaveSessaoSupabase: "vale-da-nuvem-supabase-session-v1",
+  intervaloSalvamentoNuvemSegundos: 60,
+  duracaoSessaoSupabaseSegundos: 3600,
+  margemRenovacaoSessaoSupabaseSegundos: 30,
+  tamanhoMinimoSenha: 6,
   versaoSalvamento: 3,
   versoesSalvamentoAceitas: [1, 2, 3],
   candidatosPorRecrutamento: 3,

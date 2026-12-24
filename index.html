@@ -150,6 +150,38 @@
       <div class="breakthrough-area"><p class="eyebrow">PRÓXIMO ROMPIMENTO</p><p id="breakthrough-cost" class="breakthrough-cost"></p><button id="breakthrough-button" class="action-button" type="button">Romper reino</button></div>
     </section>
 
+    <section class="cloud-card" aria-labelledby="cloud-title">
+      <div class="cloud-heading">
+        <div><p class="eyebrow">PROGRESSO SINCRONIZADO</p><h2 id="cloud-title">Save na nuvem</h2></div>
+        <span class="management-icon" aria-hidden="true">☁</span>
+      </div>
+      <p id="cloud-status" class="cloud-status" role="status">Sem login, seu jogo usa o save local.</p>
+      <form id="cloud-auth-form" class="cloud-auth-form">
+        <label for="cloud-email">E-mail</label>
+        <input id="cloud-email" type="email" autocomplete="email" required>
+        <label for="cloud-password">Senha</label>
+        <input id="cloud-password" type="password" autocomplete="current-password" required>
+        <div class="cloud-actions">
+          <button id="cloud-sign-in" class="action-button" type="submit">Entrar</button>
+          <button id="cloud-sign-up" class="secondary-button" type="button">Criar conta</button>
+        </div>
+      </form>
+      <button id="cloud-sync-now" class="secondary-button" type="button" hidden>Sincronizar agora</button>
+      <button id="cloud-sign-out" class="reset-button" type="button" hidden>Sair da conta</button>
+    </section>
+
+    <dialog id="cloud-conflict-dialog" class="character-dialog" aria-labelledby="cloud-conflict-title">
+      <div class="character-panel">
+        <p class="eyebrow">DOIS SAVES DISPONÍVEIS</p>
+        <h2 id="cloud-conflict-title">Qual progresso deseja usar?</h2>
+        <p id="cloud-conflict-info" class="panel-bonus"></p>
+        <div class="cloud-conflict-actions">
+          <button id="cloud-use-local" class="action-button" type="button">Usar save local</button>
+          <button id="cloud-use-cloud" class="secondary-button" type="button">Usar save na nuvem</button>
+        </div>
+      </div>
+    </dialog>
+
     <section class="leader-note" aria-label="Meditação do líder">
       <span class="leader-symbol" aria-hidden="true">☯</span>
       <div><p class="leader-title">O líder medita</p><p class="leader-copy">Uma mente tranquila atrai qi continuamente.</p></div>
@@ -171,6 +203,7 @@
   </main>
   <script src="config.js"></script>
   <script src="game.js"></script>
+  <script src="cloud.js"></script>
   <script src="ui.js"></script>
 </body>
 </html>
